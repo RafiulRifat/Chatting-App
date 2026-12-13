@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kotha Barta · Interactive chat demo</title>
+<style>
+*{box-sizing:border-box}body{--paper:#fff;--ink:#112f37;--muted:#536c72;--wash:#eff5f4;--line:#dce7e6;--brand:#116354;--on:#fff;background:var(--wash);color:var(--ink);font:16px/1.55 system-ui,sans-serif;margin:0}
+body.dark{--paper:#142830;--wash:#0c1b22;--ink:#edf8f8;--muted:#abc1c4;--line:#28444d;--brand:#7ce4bc;--on:#102620}
+main{margin:auto;max-width:1100px;min-height:100svh;display:grid;grid-template-columns:1fr 1.3fr;align-items:center;padding:5vw 4vw;gap:6vw}
+h1{font-size:clamp(42px,5vw,64px);letter-spacing:-.066em;line-height:1.05;margin:20px 0}
+p,small{color:var(--muted)}a{color:var(--brand);font-weight:600;text-underline-offset:5px}
+label,button,input{font:inherit}button,input{color:inherit;background:var(--wash);border:1px solid var(--line);padding:10px 14px;border-radius:13px;min-height:45px}
+button{cursor:pointer;font-weight:600}button[aria-pressed=true],button[type=submit]{background:var(--brand);color:var(--on);border-color:var(--brand)}
+section{background:var(--paper);border:1px solid var(--line);box-shadow:0 28px 80px #142f3912;border-radius:26px;padding:22px}
+header,form,nav{display:flex;align-items:center;gap:8px;justify-content:space-between}nav{margin-top:15px}nav button,input{flex:1;min-width:0}
+#messages{height:clamp(260px,44svh,510px);overflow:auto;display:flex;flex-direction:column;gap:16px;padding:22px 0;margin:14px 0;border-block:1px solid var(--line)}
+article{max-width:83%;align-self:flex-start;overflow-wrap:anywhere}article div{white-space:pre-wrap;background:var(--wash);border-radius:16px 16px 16px 4px;padding:10px 15px}
+.mine{align-self:flex-end;text-align:right}.mine div{background:var(--brand);color:var(--on);border-radius:16px 16px 4px 16px;text-align:left}
+article small{font-size:12px}b{color:var(--brand);letter-spacing:.13em;font-size:12px}
+#reset{font-size:14px;border:0;background:none;color:var(--muted);padding:4px}
+@media(max-width:780px){main{grid-template-columns:1fr;max-width:550px;gap:20px;padding:24px 14px}section{padding:15px}h1{margin:10px 0}p{margin:8px 0}#messages{height:34svh}}
+</style>
+<main>
+<div><b>RAFIUL SIDDIQUE / MOBILE PROJECT</b>
+<h1>Kotha Barta</h1>
+<p>Send a message as Asha. Switch to Sami to read it and send a reply. Try opening a second tab to see both sides update.</p>
+<p><small>This browser demo uses fictional users and local storage on this device. The Android project uses Flutter and Firebase. No messages are sent to a server. Use sample text only.</small></p>
+<a href="https://github.com/RafiulRifat/Chatting-App">View Android source on GitHub ↗</a>
+</div>
+<section aria-label="Chat simulator">
+<header><strong id="title">Conversation</strong><button id="mode">Dark mode</button></header>
+<nav aria-label="Choose sender"><button data-user="Asha">Asha</button><button data-user="Sami">Sami</button></nav>
+<div id="messages" role="log" aria-label="Conversation"></div>
+<form><input required maxlength="500" autocomplete="off" aria-label="Message"><button type="submit">Send</button></form>
+<header><small id="state">Local demo</small><button id="reset">Reset chat</button></header>
+</section></main>
+<script>
+const $ = s=>document.querySelector(s), key='kotha-barta.demo.v1';
+const sample=[['Sami','The book fair starts at 4. Shall we meet outside the main gate?','Sample'],['Asha','Yes! I’ll bring the list of books.','Sample'],['Sami','দেখা হবে! See you there.','Sample']];
+let user='Asha', historyItems=sample.slice();
+function render(){
+ $('#title').textContent='Chat with '+(user==='Asha'?'Sami':'Asha');
+ $('input').placeholder='Message as '+user;
+ document.querySelectorAll('[data-user]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.user===user));
+ const list=$('#messages');list.replaceChildren();
+ for(const [sender,text,time] of historyItems){
+  const item=document.createElement('article'),meta=document.createElement('small'),bubble=document.createElement('div');
+  if(sender===user)item.className='mine';
+  meta.textContent=sender+' · '+time;bubble.textContent=text;item.append(meta,bubble);list.append(item);
+ }
+ list.scrollTop=list.scrollHeight;
+}
+function read(){
+ try{const data=JSON.parse(localStorage.getItem(key));if(Array.isArray(data)&&data.every(x=>Array.isArray(x)&&x.length===3))historyItems=data.slice(-100)}
+ catch{$('#state').textContent='Session only'}
+ render();
+}
+function save(){
+ try{localStorage.setItem(key,JSON.stringify(historyItems))}catch{$('#state').textContent='Session only'}
+ render();
+}
+document.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>{user=b.dataset.user;render()});
+$('form').onsubmit=e=>{
+ e.preventDefault();const input=$('input'),text=input.value.trim();if(!text)return;
+ historyItems.push([user,text,new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})]);
+ historyItems=historyItems.slice(-100);input.value='';save();input.focus();
+};
+$('#mode').onclick=()=>{$('#mode').textContent=document.body.classList.toggle('dark')?'Light mode':'Dark mode'};
+$('#reset').onclick=()=>{historyItems=sample.slice();save()};
+addEventListener('storage',e=>{if(e.key===key)read()});read();
+</script></html>
