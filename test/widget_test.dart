@@ -1,30 +1,20 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kotha_barta/models/thread.dart';
 
-import 'package:kotha_barta/main.dart';
-
-void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
-
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
-  });
+void main(){
+ test('both people keep the original conversation path',(){
+ expect(threadId('b','a'),'a_b');
+ expect(threadId('a','b'),threadId('b','a'));
+ expect(()=>threadId('a','a'),throwsArgumentError);
+ });
+ test('messages retain Bangla and emoji and reject empty or oversized input',(){
+ expect(validatedText('  হ্যালো 🌿 '),'হ্যালো 🌿');
+ expect(validatedText('  '),isNull);
+ expect(validatedText('a'*2001),isNull);
+ });
+ test('unread applies to incoming messages until opened',(){
+ expect(hasUnread('b','a','new','old'),isTrue);
+ expect(hasUnread('a','a','new','old'),isFalse);
+ expect(hasUnread('b','a','new','new'),isFalse);
+ });
 }
