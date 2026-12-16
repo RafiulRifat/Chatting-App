@@ -90,7 +90,9 @@ service cloud.firestore {
      && getAfter(ref).data.senderID==me() && allowed(m[0],m[1]);
    }
    function receipt(d) {
-    return d.diff(resource.data).affectedKeys().hasOnly(['seen'])
+    return (d.diff(resource.data).affectedKeys().hasOnly(['delivered'])
+      && d.delivered.diff(resource.data.get('delivered',{})).affectedKeys().hasOnly([me()])
+      && d.delivered[me()]==resource.data.last) || d.diff(resource.data).affectedKeys().hasOnly(['seen'])
       && d.seen.diff(resource.data.get('seen',{})).affectedKeys().hasOnly([me()])
       && d.seen[me()]==resource.data.last;
    }

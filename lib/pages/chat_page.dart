@@ -1,3 +1,8 @@
+import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'media.dart';
+import 'tools.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../services/chat/chat_service.dart';
@@ -5,7 +10,14 @@ import '../models/thread.dart';
 
 class ChatPage extends StatefulWidget {
   final String name, peer;
-  const ChatPage({super.key, required this.name, required this.peer});
+  final Map<String, Data> people;
+  final bool lite;
+  const ChatPage(
+      {super.key,
+      required this.name,
+      required this.peer,
+      required this.people,
+      required this.lite});
   @override
   State<ChatPage> createState() => _ChatPageState();
 }
@@ -20,9 +32,202 @@ class _ChatPageState extends State<ChatPage> {
   String? reply, marked;
   String search = '';
   bool searching = false;
-  final failed = <String, ({String text, String? quote})>{};
+  final failed = <String, ({String text, String? quote, Attachment? file})>{};
+  final stars = <String>{}, hidden = <String>{};
+  bool onlyStars = false, mediaOnly = false;
+  SharedPreferences? local;
+  Timer? draftTimer, typingTimer, refresh;
+  DateTime? lastTyped;
+  String? replying;
+  String get storage => 'kb.${chat.me}.${widget.peer}';
+  late final typing = chat.room(widget.peer).collection('typing').snapshots();
+  bool get group => isGroup(widget.peer);
+  @override
+  void initState() {
+    super.initState();
+    limit = widget.lite ? 15 : 40;
+    SharedPreferences.getInstance().then((p) {
+      if (!mounted) return;
+      local = p;
+      setState(() {
+        stars.addAll(p.getStringList('$storage.stars') ?? []);
+        hidden.addAll(p.getStringList('$storage.hidden') ?? []);
+        if (input.text.isEmpty) {
+          input.text = p.getString('$storage.draft') ?? '';
+        }
+      });
+    });
+    refresh = Timer.periodic(const Duration(seconds: 6), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  void stopTyping() {
+    typingTimer?.cancel();
+    if (lastTyped != null) {
+      lastTyped = null;
+      chat.typing(widget.peer, false).catchError((Object _) {});
+    }
+  }
+
+  void composing(String v) {
+    draftTimer?.cancel();
+    draftTimer = Timer(const Duration(milliseconds: 450),
+        () => local?.setString('$storage.draft', v));
+    if (v.isEmpty) {
+      stopTyping();
+      return;
+    }
+    if (lastTyped == null ||
+        DateTime.now().difference(lastTyped!).inSeconds >= 4) {
+      lastTyped = DateTime.now();
+      chat.typing(widget.peer, true).catchError((Object _) {});
+    }
+    typingTimer?.cancel();
+    typingTimer = Timer(const Duration(seconds: 5), stopTyping);
+  }
+
+  Future<void> attach(bool voice) async {
+    try {
+      if (!mounted) return;
+      final file = voice
+          ? await showDialog<Attachment>(
+              context: context, builder: (_) => const VoiceNote())
+          : await pick(widget.lite);
+      if (file == null || !mounted) return;
+      if (await preview(context, file, true) && mounted) {
+        send(chat.messages(widget.peer).doc().id, file.name, reply, file);
+        setState(() => reply = null);
+      }
+    } catch (_) {
+      if (mounted) {
+        toast(context, 'Use a JPG or PNG up to 8 MB, or a PDF up to 240 KB.');
+      }
+    }
+  }
+
+  Future<void> manage() async {
+    final room = chat.room(widget.peer);
+    final data = (await room.get()).data();
+    if (!mounted || data == null) return;
+    final owner = data['owner'] == chat.me;
+    final ids = List<String>.from(data['members']);
+    await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+                title: Text(data['title']),
+                content: SingleChildScrollView(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Text(
+                      'Anyone with this code can join and read earlier messages. Share it privately.'),
+                  SelectableText(widget.peer),
+                  TextButton.icon(
+                      onPressed: () async {
+                        await Clipboard.setData(
+                            ClipboardData(text: widget.peer));
+                        if (ctx.mounted) toast(ctx, 'Invite code copied');
+                      },
+                      icon: const Icon(Icons.copy),
+                      label: const Text('Copy invite code')),
+                  for (final id in ids)
+                    ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(widget.people[id]?['name'] ?? 'Member'),
+                        subtitle:
+                            Text(data['owner'] == id ? 'Owner' : 'Member'),
+                        trailing: owner && id != chat.me
+                            ? PopupMenuButton<String>(
+                                onSelected: (v) async {
+                                  if (await confirm(
+                                      ctx,
+                                      v == 'transfer'
+                                          ? 'Transfer group ownership?'
+                                          : 'Remove this member?')) {
+                                    try {
+                                      await room.update(v == 'transfer'
+                                          ? {'owner': id}
+                                          : {
+                                              'members':
+                                                  FieldValue.arrayRemove([id])
+                                            });
+                                      if (ctx.mounted) Navigator.pop(ctx);
+                                    } catch (_) {
+                                      warn();
+                                    }
+                                  }
+                                },
+                                itemBuilder: (_) => const [
+                                      PopupMenuItem(
+                                          value: 'transfer',
+                                          child: Text('Make owner')),
+                                      PopupMenuItem(
+                                          value: 'remove',
+                                          child: Text('Remove'))
+                                    ])
+                            : null)
+                ])),
+                actions: [
+                  if (owner)
+                    TextButton(
+                        onPressed: () async {
+                          final v = await prompt(ctx, 'Rename group', 48);
+                          if (v != null) {
+                            try {
+                              await room.update({'title': v});
+                              if (ctx.mounted) Navigator.pop(ctx);
+                            } catch (_) {
+                              warn();
+                            }
+                          }
+                        },
+                        child: const Text('Rename')),
+                  if (!owner)
+                    TextButton(
+                        onPressed: () async {
+                          if (await confirm(ctx, 'Leave this group?')) {
+                            try {
+                              await room.update({
+                                'members': FieldValue.arrayRemove([chat.me])
+                              });
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              if (mounted) Navigator.pop(context);
+                            } catch (_) {
+                              warn();
+                            }
+                          }
+                        },
+                        child: const Text('Leave group')),
+                  TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('Close'))
+                ]));
+  }
+
+  Future<void> forward(String text) async {
+    final id = await showDialog<String>(
+        context: context,
+        builder: (ctx) =>
+            SimpleDialog(title: const Text('Forward message'), children: [
+              for (final e in widget.people.entries)
+                if (e.key != chat.me && e.key != widget.peer)
+                  SimpleDialogOption(
+                      onPressed: () => Navigator.pop(ctx, e.key),
+                      child: Text(e.value['name']))
+            ]));
+    if (id != null &&
+        mounted &&
+        await confirm(context, 'Forward to ${widget.people[id]?['name']}?')) {
+      await chat.send(id, chat.messages(id).doc().id, text, null);
+      if (mounted) toast(context, 'Forwarded');
+    }
+  }
+
   @override
   void dispose() {
+    refresh?.cancel();
+    draftTimer?.cancel();
+    stopTyping();
+    local?.setString('$storage.draft', input.text);
     input.dispose();
     scroll.dispose();
     super.dispose();
@@ -35,11 +240,14 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
-  Future<void> send(String id, String text, String? quote) async {
+  Future<void> send(String id, String text, String? quote,
+      [Attachment? file]) async {
     try {
-      await chat.send(widget.peer, id, text, quote);
+      await chat.send(widget.peer, id, text, quote, file);
     } catch (_) {
-      if (mounted) setState(() => failed[id] = (text: text, quote: quote));
+      if (mounted) {
+        setState(() => failed[id] = (text: text, quote: quote, file: file));
+      }
     }
   }
 
@@ -47,6 +255,9 @@ class _ChatPageState extends State<ChatPage> {
     final text = validatedText(input.text);
     if (text == null) return;
     send(chat.messages(widget.peer).doc().id, text, reply);
+    stopTyping();
+    draftTimer?.cancel();
+    local?.remove('$storage.draft');
     input.clear();
     setState(() {
       reply = null;
@@ -60,7 +271,29 @@ class _ChatPageState extends State<ChatPage> {
     final data = d.data();
     try {
       switch (choice) {
+        case 'Star':
+          setState(() {
+            if (!stars.remove(d.id)) stars.add(d.id);
+          });
+          await local?.setStringList('$storage.stars', stars.toList());
+          return;
+        case 'Hide here':
+          setState(() => hidden.add(d.id));
+          await local?.setStringList('$storage.hidden', hidden.toList());
+          return;
+        case 'Forward':
+          await forward(data['message']);
+          return;
+        case 'Report':
+          if (await confirm(
+              context, 'Send the text of this message to moderators?')) {
+            await chat.report(
+                d.reference.path, 'Reported message', data['message']);
+            if (mounted) toast(context, 'Report submitted');
+          }
+          return;
         case 'Reply':
+          replying = data['message'];
           setState(() => reply = d.id);
           return;
         case 'Copy':
@@ -94,7 +327,7 @@ class _ChatPageState extends State<ChatPage> {
           final ok = await showDialog<bool>(
               context: context,
               builder: (ctx) => AlertDialog(
-                      title: const Text('Delete for both people?'),
+                      title: const Text('Delete for everyone?'),
                       actions: [
                         TextButton(
                             onPressed: () => Navigator.pop(ctx),
@@ -123,8 +356,77 @@ class _ChatPageState extends State<ChatPage> {
                   decoration:
                       const InputDecoration(hintText: 'Search loaded messages'),
                   onChanged: (s) => setState(() => search = s.toLowerCase()))
-              : Text(widget.name),
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  StreamBuilder(
+                      stream: thread,
+                      builder: (_, r) => Text(
+                          r.data?.data()?['title'] ?? widget.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis)),
+                  StreamBuilder(
+                      stream: typing,
+                      builder: (_, t) {
+                        final active = t.data?.docs
+                                .where((d) =>
+                                    d.id != chat.me &&
+                                    d.data()['at'] is Timestamp &&
+                                    DateTime.now()
+                                            .difference(
+                                                (d.data()['at'] as Timestamp)
+                                                    .toDate())
+                                            .inSeconds <
+                                        8)
+                                .toList() ??
+                            [];
+                        return Text(
+                            active.isEmpty
+                                ? (group ? 'Group chat' : 'Direct chat')
+                                : '${widget.people[active.first.id]?['name'] ?? 'Someone'} is typing…',
+                            style: Theme.of(context).textTheme.labelSmall,
+                            maxLines: 1);
+                      })
+                ]),
           actions: [
+            PopupMenuButton<String>(
+                itemBuilder: (_) => [
+                      if (group)
+                        const PopupMenuItem(
+                            value: 'group', child: Text('Manage group')),
+                      PopupMenuItem(
+                          value: 'stars',
+                          child: Text(
+                              onlyStars ? 'All messages' : 'Starred messages')),
+                      PopupMenuItem(
+                          value: 'media',
+                          child: Text(
+                              mediaOnly ? 'All messages' : 'Shared media')),
+                      const PopupMenuItem(
+                          value: 'latest', child: Text('Jump to latest')),
+                      if (hidden.isNotEmpty)
+                        const PopupMenuItem(
+                            value: 'restore',
+                            child: Text('Restore hidden messages'))
+                    ],
+                onSelected: (v) async {
+                  try {
+                    if (v == 'group') {
+                      await manage();
+                      return;
+                    }
+                    if (v == 'restore') {
+                      hidden.clear();
+                      await local?.remove('$storage.hidden');
+                    }
+                    if (!mounted) return;
+                    setState(() {
+                      onlyStars = v == 'stars' && !onlyStars;
+                      mediaOnly = v == 'media' && !mediaOnly;
+                    });
+                    if (v == 'latest' && scroll.hasClients) scroll.jumpTo(0);
+                  } catch (_) {
+                    warn();
+                  }
+                }),
             IconButton(
                 tooltip: 'Search messages',
                 icon: Icon(searching ? Icons.close : Icons.search),
@@ -160,11 +462,17 @@ class _ChatPageState extends State<ChatPage> {
                                   final info = room.data?.data();
                                   final latest = info?['last'] as String?;
                                   if (!searching &&
+                                      !onlyStars &&
+                                      !mediaOnly &&
+                                      (!scroll.hasClients ||
+                                          scroll.offset < 60) &&
+                                      WidgetsBinding.instance.lifecycleState ==
+                                          AppLifecycleState.resumed &&
                                       ModalRoute.of(context)?.isCurrent ==
                                           true &&
                                       latest != null &&
                                       byId.containsKey(latest) &&
-                                      info?['sender'] == widget.peer &&
+                                      info?['sender'] != chat.me &&
                                       marked != latest &&
                                       info?['seen']?[chat.me] != latest) {
                                     marked = latest;
@@ -175,6 +483,13 @@ class _ChatPageState extends State<ChatPage> {
                                     });
                                   }
                                   final docs = all
+                                      .where((d) =>
+                                          !hidden.contains(d.id) &&
+                                          (!onlyStars ||
+                                              stars.contains(d.id)) &&
+                                          (!mediaOnly ||
+                                              (d.data()['kind'] != null &&
+                                                  d.data()['deleted'] != true)))
                                       .where((d) =>
                                           search.isEmpty ||
                                           (d.data()['message'] as String)
@@ -197,7 +512,8 @@ class _ChatPageState extends State<ChatPage> {
                                         if (i == docs.length) {
                                           return TextButton(
                                               onPressed: () => setState(() {
-                                                    limit += 40;
+                                                    limit +=
+                                                        widget.lite ? 15 : 40;
                                                     history = chat.history(
                                                         widget.peer, limit);
                                                   }),
@@ -221,126 +537,172 @@ class _ChatPageState extends State<ChatPage> {
                                                             ?[widget.peer] ==
                                                         d.id
                                                 ? 'Seen'
-                                                : mine
-                                                    ? 'Sent'
-                                                    : '';
-                                        return Align(
-                                            alignment: mine
-                                                ? Alignment.centerRight
-                                                : Alignment.centerLeft,
-                                            child: Container(
-                                                constraints: BoxConstraints(
-                                                    maxWidth: MediaQuery.sizeOf(
-                                                                context)
-                                                            .width *
-                                                        .81),
-                                                margin:
-                                                    const EdgeInsets.symmetric(
-                                                        vertical: 4),
-                                                padding:
-                                                    const EdgeInsets.fromLTRB(
-                                                        14, 8, 6, 8),
-                                                decoration: BoxDecoration(
-                                                    color: mine
-                                                        ? colors
-                                                            .primaryContainer
-                                                        : colors
-                                                            .surfaceContainerHighest,
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            18)),
-                                                child:
-                                                    Row(mainAxisSize: MainAxisSize.min, children: [
-                                                  Flexible(
-                                                      child: Column(
-                                                          crossAxisAlignment:
-                                                              CrossAxisAlignment
-                                                                  .start,
-                                                          children: [
-                                                        if (!deleted &&
-                                                            data['reply'] !=
-                                                                null)
-                                                          Text(
-                                                              quote == null
-                                                                  ? '↪ Earlier message'
-                                                                  : quote['deleted'] ==
-                                                                          true
-                                                                      ? '↪ Deleted'
-                                                                      : "↪ ${quote['message']}",
-                                                              maxLines: 2,
-                                                              overflow:
-                                                                  TextOverflow
-                                                                      .ellipsis,
-                                                              style: Theme.of(
-                                                                      context)
-                                                                  .textTheme
-                                                                  .bodySmall),
-                                                        Text(
-                                                            deleted
-                                                                ? 'Message deleted'
-                                                                : data[
-                                                                    'message'],
-                                                            style:
-                                                                const TextStyle(
-                                                                    fontSize:
-                                                                        16)),
-                                                        if (!deleted &&
-                                                            data['reactions'] !=
-                                                                null)
-                                                          Text(
-                                                              (data['reactions']
+                                                : mine &&
+                                                        info?['delivered']?[
+                                                                widget.peer] ==
+                                                            d.id
+                                                    ? 'Delivered'
+                                                    : mine
+                                                        ? 'Sent'
+                                                        : '';
+                                        return GestureDetector(
+                                            onHorizontalDragEnd: deleted
+                                                ? null
+                                                : (event) {
+                                                    if ((event.primaryVelocity ??
+                                                            0) >
+                                                        180) action(d, 'Reply');
+                                                  },
+                                            child: Align(
+                                                alignment: mine
+                                                    ? Alignment.centerRight
+                                                    : Alignment.centerLeft,
+                                                child: Container(
+                                                    constraints: BoxConstraints(
+                                                        maxWidth:
+                                                            MediaQuery.sizeOf(context)
+                                                                    .width *
+                                                                .81),
+                                                    margin:
+                                                        const EdgeInsets.symmetric(
+                                                            vertical: 4),
+                                                    padding:
+                                                        const EdgeInsets.fromLTRB(
+                                                            14, 8, 6, 8),
+                                                    decoration: BoxDecoration(
+                                                        color: mine
+                                                            ? colors
+                                                                .primaryContainer
+                                                            : colors
+                                                                .surfaceContainerHighest,
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                                18)),
+                                                    child:
+                                                        Row(mainAxisSize: MainAxisSize.min, children: [
+                                                      Flexible(
+                                                          child: Column(
+                                                              crossAxisAlignment:
+                                                                  CrossAxisAlignment
+                                                                      .start,
+                                                              children: [
+                                                            if (group && !mine)
+                                                              Text(
+                                                                  widget.people[
+                                                                              data['senderID']]
+                                                                          ?[
+                                                                          'name'] ??
+                                                                      'Member',
+                                                                  style: const TextStyle(
+                                                                      fontWeight:
+                                                                          FontWeight
+                                                                              .bold)),
+                                                            if (stars
+                                                                .contains(d.id))
+                                                              const Icon(
+                                                                  Icons.star,
+                                                                  size: 15),
+                                                            if (!deleted &&
+                                                                data['kind'] !=
+                                                                    null)
+                                                              MediaButton(d),
+                                                            if (!deleted &&
+                                                                data['reply'] !=
+                                                                    null)
+                                                              Text(
+                                                                  quote == null
+                                                                      ? '↪ Earlier message'
+                                                                      : quote['deleted'] ==
+                                                                              true
+                                                                          ? '↪ Deleted'
+                                                                          : "↪ ${quote['message']}",
+                                                                  maxLines: 2,
+                                                                  overflow:
+                                                                      TextOverflow
+                                                                          .ellipsis,
+                                                                  style: Theme.of(
+                                                                          context)
+                                                                      .textTheme
+                                                                      .bodySmall),
+                                                            Text(
+                                                                deleted
+                                                                    ? 'Message deleted'
+                                                                    : data[
+                                                                        'message'],
+                                                                style:
+                                                                    const TextStyle(
+                                                                        fontSize:
+                                                                            16)),
+                                                            if (!deleted &&
+                                                                data['reactions'] !=
+                                                                    null)
+                                                              Text((data['reactions']
                                                                       as Map)
                                                                   .values
                                                                   .join(' ')),
-                                                        Text(
-                                                            [
-                                                              if (date != null)
-                                                                MaterialLocalizations.of(
-                                                                        context)
-                                                                    .formatShortDate(
-                                                                        date),
-                                                              if (date != null)
-                                                                TimeOfDay.fromDateTime(
-                                                                        date)
-                                                                    .format(
-                                                                        context),
-                                                              if (!deleted &&
-                                                                  data['edited'] !=
+                                                            Text(
+                                                                [
+                                                                  if (date !=
                                                                       null)
-                                                                'Edited',
-                                                              if (status
-                                                                  .isNotEmpty)
-                                                                status
-                                                            ].join(' · '),
-                                                            style: Theme.of(
-                                                                    context)
-                                                                .textTheme
-                                                                .labelSmall)
-                                                      ])),
-                                                  if (!deleted)
-                                                    PopupMenuButton<String>(
-                                                        tooltip:
-                                                            'Message actions',
-                                                        onSelected: (v) =>
-                                                            action(d, v),
-                                                        itemBuilder: (_) => [
-                                                              for (final v in [
-                                                                'Reply',
-                                                                'Copy',
-                                                                '❤️',
-                                                                '👍',
-                                                                '😂',
-                                                                if (mine) ...[
-                                                                  'Edit',
-                                                                  'Delete'
-                                                                ]
-                                                              ])
-                                                                PopupMenuItem(
-                                                                    value: v,
-                                                                    child:
-                                                                        Text(v))
-                                                            ])
-                                                ])));
+                                                                    MaterialLocalizations.of(
+                                                                            context)
+                                                                        .formatShortDate(
+                                                                            date),
+                                                                  if (date !=
+                                                                      null)
+                                                                    TimeOfDay.fromDateTime(
+                                                                            date)
+                                                                        .format(
+                                                                            context),
+                                                                  if (!deleted &&
+                                                                      data['edited'] !=
+                                                                          null)
+                                                                    'Edited',
+                                                                  if (status
+                                                                      .isNotEmpty)
+                                                                    status
+                                                                ].join(' · '),
+                                                                style: Theme.of(
+                                                                        context)
+                                                                    .textTheme
+                                                                    .labelSmall)
+                                                          ])),
+                                                      if (!deleted)
+                                                        PopupMenuButton<String>(
+                                                            tooltip:
+                                                                'Message actions',
+                                                            onSelected: (v) =>
+                                                                action(d, v),
+                                                            itemBuilder:
+                                                                (_) => [
+                                                                      for (final v
+                                                                          in [
+                                                                        'Reply',
+                                                                        'Copy',
+                                                                        'Star',
+                                                                        'Hide here',
+                                                                        if (!mine)
+                                                                          'Report',
+                                                                        if (data['kind'] ==
+                                                                            null)
+                                                                          'Forward',
+                                                                        '❤️',
+                                                                        '👍',
+                                                                        '😂',
+                                                                        if (mine) ...[
+                                                                          if (data['kind'] ==
+                                                                              null)
+                                                                            'Edit',
+                                                                          'Delete'
+                                                                        ]
+                                                                      ])
+                                                                        PopupMenuItem(
+                                                                            value:
+                                                                                v,
+                                                                            child:
+                                                                                Text(v))
+                                                                    ])
+                                                    ]))));
                                       });
                                 }))),
                     if (failed.isNotEmpty)
@@ -357,21 +719,81 @@ class _ChatPageState extends State<ChatPage> {
                                 final id = failed.keys.first;
                                 final item = failed.remove(id)!;
                                 setState(() {});
-                                send(id, item.text, item.quote);
+                                send(id, item.text, item.quote, item.file);
                               },
                               child: const Text('Retry'))),
                     if (reply != null)
                       ListTile(
-                          title: const Text('Replying to selected message'),
+                          title: Text('↪ ${replying ?? ''}',
+                              maxLines: 1, overflow: TextOverflow.ellipsis),
                           trailing: IconButton(
                               onPressed: () => setState(() => reply = null),
                               icon: const Icon(Icons.close))),
                     Padding(
                         padding: const EdgeInsets.all(12),
                         child: Row(children: [
+                          PopupMenuButton<String>(
+                              tooltip: 'Attach',
+                              icon: const Icon(Icons.add_circle_outline),
+                              itemBuilder: (_) => const [
+                                    PopupMenuItem(
+                                        value: 'file',
+                                        child: Text('Photo or PDF')),
+                                    PopupMenuItem(
+                                        value: 'voice',
+                                        child: Text('Voice note')),
+                                    PopupMenuItem(
+                                        value: 'emoji', child: Text('Emoji'))
+                                  ],
+                              onSelected: (v) async {
+                                if (v != 'emoji') {
+                                  await attach(v == 'voice');
+                                  return;
+                                }
+                                final symbol =
+                                    await showModalBottomSheet<String>(
+                                        context: context,
+                                        builder: (ctx) => SafeArea(
+                                                child: Wrap(children: [
+                                              for (final symbol in [
+                                                '😀',
+                                                '😍',
+                                                '😂',
+                                                '🥹',
+                                                '😭',
+                                                '❤️',
+                                                '👍',
+                                                '👏',
+                                                '🙏',
+                                                '🔥',
+                                                '🇧🇩',
+                                                '🌙',
+                                                '🌻',
+                                                '💚',
+                                                '🤝',
+                                                '🎉',
+                                                '✅',
+                                                '📚'
+                                              ])
+                                                TextButton(
+                                                    onPressed: () =>
+                                                        Navigator.pop(
+                                                            ctx, symbol),
+                                                    child: Text(symbol,
+                                                        style: const TextStyle(
+                                                            fontSize: 26)))
+                                            ])));
+                                if (symbol != null &&
+                                    mounted &&
+                                    input.text.length + symbol.length <= 2000) {
+                                  input.text += symbol;
+                                  composing(input.text);
+                                }
+                              }),
                           Expanded(
                               child: TextField(
                                   controller: input,
+                                  onChanged: composing,
                                   minLines: 1,
                                   maxLines: 4,
                                   maxLength: 2000,
@@ -387,4 +809,3 @@ class _ChatPageState extends State<ChatPage> {
                         ]))
                   ])))));
 }
-
