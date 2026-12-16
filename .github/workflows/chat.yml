@@ -3,6 +3,21 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npx --yes firebase-tools@14.22.0 emulators:exec --only firestore,auth --project demo-kotha "node test/firestore.mjs"
   client:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -21,6 +36,7 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      - run: flutter build web --web-renderer html --base-href /Chatting-App/
       - run: flutter build apk --debug
       - uses: actions/upload-artifact@v4
         with:
