@@ -1,9 +1,9 @@
 name: kotha_barta
 description: Kotha Barta private messaging client built with Flutter and Firebase.
 publish_to: 'none'
-version: 1.1.0+2
+version: 1.2.0+3
 environment:
-  sdk: '>=3.2.5 <4.0.0'
+  sdk: '>=3.5.0 <4.0.0'
 dependencies:
   flutter:
     sdk: flutter
@@ -11,6 +11,18 @@ dependencies:
   firebase_auth: ^4.17.3
   firebase_core: ^2.25.3
   provider: ^6.1.1
+  shared_preferences: 2.3.2
+  file_selector: 1.0.3
+  cross_file: 0.3.4+2
+  image: ^4.2.0
+  record: 5.1.2
+  record_android: 1.2.3
+  shared_preferences_android: 2.3.2
+  audioplayers: 6.1.0
+  path_provider: 2.1.4
+  share_plus: 9.0.0
+  flutter_localizations:
+    sdk: flutter
 
 dev_dependencies:
   flutter_test:
