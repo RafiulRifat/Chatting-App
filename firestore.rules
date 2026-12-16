@@ -28,7 +28,8 @@ service cloud.firestore {
     allow delete: if me()==uid;
    }
    match /invites/{from} {
-    allow read,delete: if signed() && me() in [uid,from];
+    allow list: if signed() && me()==uid;
+    allow get,delete: if signed() && (me()==uid || me()==from);
     allow create: if me()==from && allowed(from,uid) && request.resource.data=={'from':from,'accepted':false};
     allow update: if me()==uid && request.resource.data=={'from':from,'accepted':true};
    }

@@ -76,4 +76,8 @@ await check(a,[write('profiles/'+a.id+'/preferences/inbox',{test:'ok'})]);
 await check(c,'profiles/'+a.id+'/preferences/inbox',403);
 await check(a,[write('reports/'+a.id,{author:a.id,subject:b.id,reason:'Spam',excerpt:'Example'},'created')]);
 await check(c,'reports/'+a.id,403);
+await check(a,'profiles/'+a.id+'/invites');
+await check(b,'profiles/'+a.id+'/invites',403);
+await check(a,[write(room,{delivered:{mapValue:{fields:{[a.id]:str('zyxwvutsrqponmlkjihg')}}}},null,['delivered.\u0060'+a.id+'\u0060'])]);
+await check(b,[write(room,{delivered:{mapValue:{fields:{[a.id]:str('bad')}}}},null,['delivered.\u0060'+a.id+'\u0060'])],403);
 console.log(count+' Firebase emulator checks passed');
