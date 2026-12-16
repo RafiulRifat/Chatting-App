@@ -1,0 +1,68 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function me() { return request.auth.uid; }
+  function signed() { return request.auth != null; }
+  function validText(s) { return s is string && s.size()>0 && s.size()<=2000 && s.matches('(?s).*[^\\s].*'); }
+  function allowed(a,b) {
+   return !exists(/databases/$(database)/documents/profiles/$(a)/blocked/$(b))
+       && !exists(/databases/$(database)/documents/profiles/$(b)/blocked/$(a));
+  }
+  match /profiles/{uid} {
+   allow read: if signed();
+   allow create, update: if signed() && me()==uid && request.resource.data.keys().hasOnly(['name'])
+      && validText(request.resource.data.name) && request.resource.data.name.size()<=40;
+   match /blocked/{peer} {
+    allow read,delete: if signed() && me()==uid;
+    allow create,update: if signed() && me()==uid && peer!=me() && request.resource.data=={'blocked': true};
+   }
+  }
+  match /chat_rooms/{room} {
+   // Legacy Firebase email accounts have alphanumeric UIDs and sorted room paths.
+   function inPath() {
+    return signed() && me().matches('^[A-Za-z0-9]+$') &&
+     (room.matches('^'+me()+'_[A-Za-z0-9]+$') || room.matches('^[A-Za-z0-9]+_'+me()+'$'));
+   }
+   function pair(a,b) {return a!=b && (room==a+'_'+b || room==b+'_'+a);}
+   function newHead(d) {
+    let m=d.members;
+    let ref=/databases/$(database)/documents/chat_rooms/$(room)/messages/$(d.last);
+    return m is list && m.size()==2 && me() in m && pair(m[0],m[1])
+     && d.sender==me() && d.updated==request.time && !exists(ref)
+     && getAfter(ref).data.senderID==me() && allowed(m[0],m[1]);
+   }
+   function receipt(d) {
+    return d.diff(resource.data).affectedKeys().hasOnly(['seen'])
+      && d.seen.diff(resource.data.get('seen',{})).affectedKeys().hasOnly([me()])
+      && d.seen[me()]==resource.data.last;
+   }
+   allow get: if inPath();
+   allow list: if signed() && me() in resource.data.members;
+   allow create: if inPath() && request.resource.data.keys().hasOnly(['members','sender','last','updated']) && newHead(request.resource.data);
+   allow update: if inPath() && me() in resource.data.members && (receipt(request.resource.data) ||
+      (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sender','last','updated']) && newHead(request.resource.data)));
+   match /messages/{id} {
+    function send(d) {
+     return d.keys().hasOnly(['senderID','receiverID','message','timestamp','reply'])
+      && d.senderID==me() && pair(me(),d.receiverID) && d.timestamp==request.time && validText(d.message)
+      && (!('reply' in d) || (d.reply is string && d.reply.matches('^[A-Za-z0-9]{20}$') && exists(/databases/$(database)/documents/chat_rooms/$(room)/messages/$(d.reply))))
+      && getAfter(/databases/$(database)/documents/chat_rooms/$(room)).data.last==id
+      && allowed(me(),d.receiverID);
+    }
+    function edit(d) {
+     return resource.data.senderID==me() && d.diff(resource.data).affectedKeys().hasOnly(['message','edited','deleted'])
+      && d.edited==request.time && ((d.deleted==true && d.message=='') || (d.deleted==false && validText(d.message)));
+    }
+    function react(d) {
+     return d.diff(resource.data).affectedKeys().hasOnly(['reactions'])
+      && d.reactions.diff(resource.data.get('reactions',{})).affectedKeys().hasOnly([me()])
+      && d.reactions.get(me(),'') in ['','❤️','👍','😂'];
+    }
+    allow read: if inPath();
+    allow create: if inPath() && send(request.resource.data);
+    allow update: if inPath() && !resource.data.get('deleted',false)
+      && allowed(resource.data.senderID,resource.data.receiverID) && (edit(request.resource.data)||react(request.resource.data));
+   }
+  }
+ }
+}
