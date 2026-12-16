@@ -266,9 +266,7 @@ class _ChatPageState extends State<ChatPage> {
                                                                   : quote['deleted'] ==
                                                                           true
                                                                       ? '↪ Deleted'
-                                                                      : '↪ ' +
-                                                                          quote[
-                                                                              'message'],
+                                                                      : "↪ ${quote['message']}",
                                                               maxLines: 2,
                                                               overflow:
                                                                   TextOverflow
@@ -389,3 +387,4 @@ class _ChatPageState extends State<ChatPage> {
                         ]))
                   ])))));
 }
+

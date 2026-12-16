@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "990581917721",
-    "project_id": "kotha-barta-a5ca2",
-    "storage_bucket": "kotha-barta-a5ca2.appspot.com"
+    "project_number": "951128041911",
+    "project_id": "kotha-barta-rafiul79",
+    "storage_bucket": "kotha-barta-rafiul79.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:990581917721:android:faf9a0d1e8eed6770e0288",
+        "mobilesdk_app_id": "1:951128041911:android:42d6eb173998e829a42032",
         "android_client_info": {
           "package_name": "com.example.kotha_barta"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyApDqhSUEZamXBuZwTPj2L7fUE0uQS3O-0"
+          "current_key": "AIzaSyCCsIfWDPAaKpK1wkFtxa0E7JfzVxTbpmk"
         }
       ],
       "services": {
