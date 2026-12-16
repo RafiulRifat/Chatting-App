@@ -1,11 +1,6 @@
 import 'package:flutter/material.dart';
 
-ThemeData darkMode = ThemeData(
-  colorScheme: ColorScheme.dark(
-    background: Colors.grey.shade900,
-    primary: Colors.grey.shade200,
-    secondary: Colors.grey.shade700,
-    tertiary: Colors.red.shade500,
-    inversePrimary: Colors.grey.shade300,
-  ),
-);
+final darkMode = ThemeData(
+    useMaterial3: true,
+    colorScheme: ColorScheme.fromSeed(
+        seedColor: const Color(0xff007569), brightness: Brightness.dark));

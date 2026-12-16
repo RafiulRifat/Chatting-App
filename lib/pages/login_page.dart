@@ -1,132 +1,123 @@
 import 'package:flutter/material.dart';
-import 'package:kotha_barta/services/auth/auth_service.dart';
-import 'package:kotha_barta/components/my_button.dart';
-import 'package:kotha_barta/components/my_textfield.dart';
+import '../services/auth/auth_service.dart';
 
-class LoginPage extends StatelessWidget {
+class LoginPage extends StatefulWidget {
+  final VoidCallback? onTap;
+  final bool register;
+  const LoginPage({super.key, required this.onTap, this.register = false});
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
 
-  //email & Password text controllers
-  final TextEditingController _emailController = TextEditingController();
-  final TextEditingController _pwController = TextEditingController();
+class _LoginPageState extends State<LoginPage> {
+  final email = TextEditingController(),
+      pw = TextEditingController(),
+      confirm = TextEditingController();
+  bool busy = false;
+  String notice = '';
+  @override
+  void dispose() {
+    email.dispose();
+    pw.dispose();
+    confirm.dispose();
+    super.dispose();
+  }
 
-  //tap to go to register page
-  final void Function()? onTap;
-  
-  LoginPage({
-    super.key,
-    required this.onTap,
-    });
-
-  //Login method
-  void login(BuildContext context) async {
-    //auth service
-    final authService = AuthService();
-
-    //try login
-    try{
-      await authService.signInWithEmailPassword(
-        _emailController.text,
-        _pwController.text,
-        );
+  Future<void> submit({bool reset = false}) async {
+    if (busy) return;
+    if (!email.text.trim().contains('@')) {
+      setState(() => notice = 'Enter your email address.');
+      return;
     }
-
-    //cath any errors
-    catch (e) {
-      showDialog(
-        context: context, 
-        builder: (context) => AlertDialog(
-          title: Text(e.toString()),
-        ),
-        );
+    if (widget.register && (pw.text != confirm.text || pw.text.length < 8)) {
+      setState(
+          () => notice = 'Use matching passwords of at least 8 characters.');
+      return;
+    }
+    setState(() {
+      busy = true;
+      notice = '';
+    });
+    final auth = AuthService();
+    try {
+      if (reset) {
+        await auth.reset(email.text);
+        notice = 'If registered, check your email for a reset link.';
+      } else if (widget.register) {
+        await auth.signUpWithEmailPassword(email.text, pw.text);
+      } else {
+        await auth.signInWithEmailPassword(email.text, pw.text);
+      }
+    } catch (_) {
+      notice = 'Request failed. Check your details and connection.';
+    } finally {
+      if (mounted) setState(() => busy = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.background,
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-          //logo
-          Icon(
-            Icons.message,
-            size: 60,
-            color: Theme.of(context).colorScheme.tertiary,
-          ),
-
-          const SizedBox(height: 30),
-
-          //welcome back message
-          Text(
-            "Black CaT আপনাকে স্বাগতম!!",
-            style: TextStyle(
-              color: Theme.of(context).colorScheme.tertiary,
-              fontSize: 19,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-
-          const SizedBox(height: 10),
-
-          Text(
-            "Welcome to Black CaT!!",
-            style: TextStyle(
-              color: Theme.of(context).colorScheme.tertiary,
-              fontSize: 19,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // email textfield
-          MyTextField(
-            hintText: "Email",
-            obscureText: false,
-            controller: _emailController,
-          ),
-          const SizedBox(height: 10),
-
-          //password textfield
-          MyTextField(
-            hintText: "Password",
-            obscureText: true,
-            controller: _pwController,
-          ),
-          const SizedBox(height: 20),
-
-          //login button
-          MyButton(
-            text: "Login",
-            onTap: () => login(context),
-          ),
-          const SizedBox(height: 20),
-
-          //register now
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                "Not a member? ",
-                style: 
-                  TextStyle(color: Theme.of(context).colorScheme.primary),
-              ),
-              GestureDetector(
-                onTap: onTap,
-                child: Text(
-                  "Register now",
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          ],
-        )
-      )
-    );
-  }
+  Widget build(BuildContext context) => Scaffold(
+      body: SafeArea(
+          child: Center(
+              child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Align(
+                                alignment: Alignment.centerLeft,
+                                child: Icon(Icons.forum_rounded,
+                                    size: 48,
+                                    color:
+                                        Theme.of(context).colorScheme.primary)),
+                            const SizedBox(height: 18),
+                            Text('Kotha Barta',
+                                style:
+                                    Theme.of(context).textTheme.headlineLarge),
+                            Text(widget.register
+                                ? 'Create an account'
+                                : 'স্বাগতম · Welcome back'),
+                            const SizedBox(height: 24),
+                            TextField(
+                                controller: email,
+                                keyboardType: TextInputType.emailAddress,
+                                autocorrect: false,
+                                decoration:
+                                    const InputDecoration(labelText: 'Email')),
+                            TextField(
+                                controller: pw,
+                                obscureText: true,
+                                decoration: const InputDecoration(
+                                    labelText: 'Password')),
+                            if (widget.register)
+                              TextField(
+                                  controller: confirm,
+                                  obscureText: true,
+                                  decoration: const InputDecoration(
+                                      labelText: 'Confirm password')),
+                            if (!widget.register)
+                              Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton(
+                                      onPressed: busy
+                                          ? null
+                                          : () => submit(reset: true),
+                                      child: const Text('Forgot password?'))),
+                            if (notice.isNotEmpty) Text(notice),
+                            const SizedBox(height: 16),
+                            FilledButton(
+                                onPressed: busy ? null : () => submit(),
+                                child: Text(busy
+                                    ? 'Please wait…'
+                                    : widget.register
+                                        ? 'Create account'
+                                        : 'Sign in')),
+                            TextButton(
+                                onPressed: busy ? null : widget.onTap,
+                                child: Text(widget.register
+                                    ? 'Back to sign in'
+                                    : 'Create an account'))
+                          ]))))));
 }
