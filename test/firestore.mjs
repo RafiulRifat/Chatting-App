@@ -38,8 +38,8 @@ await check(b,msg);
 await check(c,msg,403);
 await check(c,room,403);
 await check(b,[write(msg,{message:'rewrite',deleted:{booleanValue:false}},'edited',['message','deleted'])],403);
-await check(b,[write(room,{seen:{mapValue:{fields:{[b.id]:str('abcdefghijklmnopqrst')}}}},null,['seen.'+b.id])]);
-await check(b,[write(msg,{reactions:{mapValue:{fields:{[b.id]:str('👍')}}}},null,['reactions.'+b.id])]);
+await check(b,[write(room,{seen:{mapValue:{fields:{[b.id]:str('abcdefghijklmnopqrst')}}}},null,['seen.`'+b.id+'`'])]);
+await check(b,[write(msg,{reactions:{mapValue:{fields:{[b.id]:str('👍')}}}},null,['reactions.`'+b.id+'`'])]);
 await check(a,[write(msg,{message:'Edited',deleted:{booleanValue:false}},'edited',['message','deleted'])]);
 await check(b,send(b,a,'zyxwvutsrqponmlkjihg','Reply',{reply:'abcdefghijklmnopqrst'}));
 await check(a,send(a,b,'empty','   '),403);
@@ -47,4 +47,33 @@ await check(a,[write(msg,{message:'',deleted:{booleanValue:true}},'edited',['mes
 await check(b,[write('profiles/'+b.id+'/blocked/'+a.id,{blocked:{booleanValue:true}})]);
 await check(a,send(a,b,'blocked','Blocked'),403);
 await check(a,'profiles/'+b.id+'/blocked/'+a.id,403);
+const group='chat_rooms/g-'+randomUUID().replaceAll('-','').slice(0,20);
+const members=(...people)=>({arrayValue:{values:people.map(x=>str(x.id))}});
+await check(a,[write(group,{members:members(a),owner:a.id,title:'Studio'},'updated')]);
+await check(c,group,403);
+await check(b,[write(group,{members:members(a,b)},null,['members'])]);
+await check(b,[write(group,{title:'hijack'},null,['title'])],403);
+const mid='12345678901234567890';
+const media=group+'/files/'+mid;
+const post=group+'/messages/'+mid;
+await check(b,[
+ write(group,{last:mid,sender:b.id},'updated',['last','sender']),
+ write(post,{message:'Photo',kind:'photo',senderID:b.id,receiverID:group.split('/')[1]},'timestamp'),
+ write(media,{bytes:{bytesValue:'YWJj'}})
+]);
+await check(a,media);
+await check(c,media,403);
+await check(c,post,403);
+await check(a,[write(group,{members:members(a)},null,['members'])]);
+await check(b,post,403);
+await check(a,[write('profiles/'+a.id+'/status/current',{text:'Update'},'created')]);
+await check(c,'profiles/'+a.id+'/status/current');
+await check(b,'profiles/'+a.id+'/status/current',403);
+const handle='demo'+a.id.slice(0,9).toLowerCase();
+await check(a,[write('handles/'+handle,{uid:a.id}),write('profiles/'+a.id,{name:'Asha',handle})]);
+await check(b,[write('profiles/'+b.id,{name:'Sami',handle})],403);
+await check(a,[write('profiles/'+a.id+'/preferences/inbox',{test:'ok'})]);
+await check(c,'profiles/'+a.id+'/preferences/inbox',403);
+await check(a,[write('reports/'+a.id,{author:a.id,subject:b.id,reason:'Spam',excerpt:'Example'},'created')]);
+await check(c,'reports/'+a.id,403);
 console.log(count+' Firebase emulator checks passed');

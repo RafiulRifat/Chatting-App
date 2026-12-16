@@ -8,16 +8,74 @@ service cloud.firestore {
    return !exists(/databases/$(database)/documents/profiles/$(a)/blocked/$(b))
        && !exists(/databases/$(database)/documents/profiles/$(b)/blocked/$(a));
   }
+  function admin() {return signed() && request.auth.token.get('moderator',false)==true;}
+  match /reports/{id} {
+   allow create: if signed() && request.resource.data.keys().hasOnly(['author','subject','reason','created','excerpt'])
+     && request.resource.data.author==me() && request.resource.data.created==request.time
+     && request.resource.data.subject is string && validText(request.resource.data.reason)
+     && request.resource.data.excerpt is string && request.resource.data.excerpt.size()<=2000;
+   allow read: if admin();
+   allow update: if admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resolved']) && request.resource.data.resolved is bool;
+  }
   match /profiles/{uid} {
+   match /preferences/{id} {
+    allow read,write: if signed() && me()==uid;
+   }
+   match /status/{id} {
+    allow get: if signed() && (me()==uid || (allowed(me(),uid) && resource.data.created+duration.value(24,'h')>request.time));
+    allow create,update: if me()==uid && id=='current' && request.resource.data.keys().hasOnly(['created','text']) &&
+      request.resource.data.created==request.time && validText(request.resource.data.text);
+    allow delete: if me()==uid;
+   }
+   match /invites/{from} {
+    allow read,delete: if signed() && me() in [uid,from];
+    allow create: if me()==from && allowed(from,uid) && request.resource.data=={'from':from,'accepted':false};
+    allow update: if me()==uid && request.resource.data=={'from':from,'accepted':true};
+   }
    allow read: if signed();
-   allow create, update: if signed() && me()==uid && request.resource.data.keys().hasOnly(['name'])
+   allow create, update: if signed() && me()==uid && request.resource.data.keys().hasOnly(['name','bio','active','statusAt','avatar','handle'])
+      && request.resource.data.get('bio','') is string && request.resource.data.get('bio','').size()<=140
+      && request.resource.data.get('avatar',0) is int
+      && (request.resource.data.get('active',null)==null || request.resource.data.active==request.time || request.resource.data.active==resource.data.get('active',null))
+      && (request.resource.data.get('statusAt',null)==null || request.resource.data.statusAt is timestamp)
+      && (!('handle' in request.resource.data) || (request.resource.data.handle.matches('^[a-z][a-z0-9_]{3,23}$') && getAfter(/databases/$(database)/documents/handles/$(request.resource.data.handle)).data.uid==uid))
       && validText(request.resource.data.name) && request.resource.data.name.size()<=40;
    match /blocked/{peer} {
     allow read,delete: if signed() && me()==uid;
     allow create,update: if signed() && me()==uid && peer!=me() && request.resource.data=={'blocked': true};
    }
   }
+  match /handles/{handle} {
+   allow get: if signed();
+   allow create: if signed() && request.resource.data=={'uid':me()} && getAfter(/databases/$(database)/documents/profiles/$(me())).data.handle==handle;
+   allow delete: if signed() && resource.data.uid==me() && getAfter(/databases/$(database)/documents/profiles/$(me())).data.get('handle','')!=handle;
+  }
   match /chat_rooms/{room} {
+   function group() {return room.matches('^g-[A-Za-z0-9]{20}$');}
+   function member() {return signed() && group() && me() in get(/databases/$(database)/documents/chat_rooms/$(room)).data.members;}
+   function createGroup(d) {
+    return group() && d.keys().hasOnly(['title','members','owner','updated']) && validText(d.title) && d.title.size()<=48 && d.owner==me() && d.members==[me()] && d.updated==request.time;
+   }
+   function groupChange(d){
+    let old=resource.data;
+    let keys=d.diff(old).affectedKeys();
+    return group() && d.members is list && d.members.size()<=32 && d.members.toSet().size()==d.members.size() && d.owner in d.members && (
+      (me()==old.owner && keys.hasOnly(['title','owner','members']) && d.members.hasOnly(old.members) && validText(d.title) && d.title.size()<=48) ||
+      (keys.hasOnly(['members']) && (
+       (!(me() in old.members) && d.members==old.members.concat([me()])) ||
+       (me() in old.members && d.members==old.members.removeAll([me()]))
+      )));
+   }
+   function nextGroup(d){
+    let ref=/databases/$(database)/documents/chat_rooms/$(room)/messages/$(d.last);
+    return d.diff(resource.data).affectedKeys().hasOnly(['last','sender','updated']) && d.sender==me() && d.updated==request.time && !exists(ref) && getAfter(ref).data.senderID==me();
+   }
+   match /typing/{uid} {
+    allow read: if inPath() || member();
+    allow create,update: if me()==uid && (member() || (inPath() && pair(me(),request.resource.data.peer) && allowed(me(),request.resource.data.peer)))
+     && request.resource.data.keys().hasOnly(['peer','at']) && request.resource.data.at==request.time;
+    allow delete: if me()==uid;
+   }
    // Legacy Firebase email accounts have alphanumeric UIDs and sorted room paths.
    function inPath() {
     return signed() && me().matches('^[A-Za-z0-9]+$') &&
@@ -36,18 +94,28 @@ service cloud.firestore {
       && d.seen.diff(resource.data.get('seen',{})).affectedKeys().hasOnly([me()])
       && d.seen[me()]==resource.data.last;
    }
-   allow get: if inPath();
+   allow get: if inPath() || member();
    allow list: if signed() && me() in resource.data.members;
+   allow create: if signed() && createGroup(request.resource.data);
+   allow update: if signed() && (groupChange(request.resource.data) || (group() && me() in resource.data.members && (receipt(request.resource.data) || nextGroup(request.resource.data))));
    allow create: if inPath() && request.resource.data.keys().hasOnly(['members','sender','last','updated']) && newHead(request.resource.data);
    allow update: if inPath() && me() in resource.data.members && (receipt(request.resource.data) ||
       (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sender','last','updated']) && newHead(request.resource.data)));
+   match /files/{id} {
+    function post(){return getAfter(/databases/$(database)/documents/chat_rooms/$(room)/messages/$(id)).data;}
+    allow get: if (inPath() || member()) && !get(/databases/$(database)/documents/chat_rooms/$(room)/messages/$(id)).data.get('deleted',false);
+    allow create: if (inPath() || member()) && post().senderID==me() && post().timestamp==request.time && post().kind in ['photo','audio','pdf']
+      && request.resource.data.keys().hasOnly(['bytes']) && request.resource.data.bytes is bytes && request.resource.data.bytes.size()<=245760;
+    allow delete: if (inPath() || member()) && post().senderID==me() && post().deleted==true;
+   }
    match /messages/{id} {
     function send(d) {
-     return d.keys().hasOnly(['senderID','receiverID','message','timestamp','reply'])
-      && d.senderID==me() && pair(me(),d.receiverID) && d.timestamp==request.time && validText(d.message)
+     return d.keys().hasOnly(['senderID','receiverID','message','timestamp','reply','kind'])
+      && d.senderID==me() && ((inPath() && pair(me(),d.receiverID)) || (member() && d.receiverID==room)) && d.timestamp==request.time && validText(d.message)
       && (!('reply' in d) || (d.reply is string && d.reply.matches('^[A-Za-z0-9]{20}$') && exists(/databases/$(database)/documents/chat_rooms/$(room)/messages/$(d.reply))))
       && getAfter(/databases/$(database)/documents/chat_rooms/$(room)).data.last==id
-      && allowed(me(),d.receiverID);
+      && (group() || allowed(me(),d.receiverID))
+      && (!('kind' in d) || (d.kind in ['photo','audio','pdf'] && existsAfter(/databases/$(database)/documents/chat_rooms/$(room)/files/$(id))));
     }
     function edit(d) {
      return resource.data.senderID==me() && d.diff(resource.data).affectedKeys().hasOnly(['message','edited','deleted'])
@@ -58,10 +126,10 @@ service cloud.firestore {
       && d.reactions.diff(resource.data.get('reactions',{})).affectedKeys().hasOnly([me()])
       && d.reactions.get(me(),'') in ['','❤️','👍','😂'];
     }
-    allow read: if inPath();
-    allow create: if inPath() && send(request.resource.data);
-    allow update: if inPath() && !resource.data.get('deleted',false)
-      && allowed(resource.data.senderID,resource.data.receiverID) && (edit(request.resource.data)||react(request.resource.data));
+    allow read: if inPath() || member();
+    allow create: if (inPath() || member()) && send(request.resource.data);
+    allow update: if (inPath() || member()) && !resource.data.get('deleted',false)
+      && (group() || allowed(resource.data.senderID,resource.data.receiverID)) && (edit(request.resource.data)||react(request.resource.data));
    }
   }
  }
