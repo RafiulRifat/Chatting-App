@@ -49,7 +49,9 @@ service cloud.firestore {
    }
    match /status/{id} {
     allow get: if signed() && (me()==uid || (allowed(me(),uid) && resource.data.created+duration.value(24,'h')>request.time));
-    allow create,update: if me()==uid && id=='current' && request.resource.data.keys().hasOnly(['created','text']) &&
+    allow create,update: if me()==uid && id=='current' && request.resource.data.keys().hasOnly(['created','text','kind','bytes']) &&
+      ((!('kind' in request.resource.data) && !('bytes' in request.resource.data)) ||
+       (request.resource.data.kind in ['photo','video'] && request.resource.data.bytes is bytes && request.resource.data.bytes.size()<=786432)) &&
       request.resource.data.created==request.time && validText(request.resource.data.text);
     allow delete: if me()==uid;
    }
@@ -144,18 +146,25 @@ service cloud.firestore {
    match /files/{id} {
     function post(){return getAfter(/databases/$(database)/documents/chat_rooms/$(room)/messages/$(id)).data;}
     allow get: if (inPath() || member()) && !get(/databases/$(database)/documents/chat_rooms/$(room)/messages/$(id)).data.get('deleted',false);
-    allow create: if (inPath() || member()) && post().senderID==me() && post().timestamp==request.time && post().kind in ['photo','audio','pdf']
-      && request.resource.data.keys().hasOnly(['bytes']) && request.resource.data.bytes is bytes && request.resource.data.bytes.size()<=245760;
+    function validFile(){return (inPath() || member()) && post().senderID==me() && post().timestamp==request.time && post().kind in ['photo','audio','pdf','video']
+      && request.resource.data.keys().hasOnly(['bytes']) && request.resource.data.bytes is bytes && request.resource.data.bytes.size()<=786432;}
+    allow create: if validFile() && (request.resource.data.bytes.size()<=245760 || post().kind in ['pdf','video']);
+    match /parts/{index} {
+     allow get: if (inPath() || member()) && !get(/databases/$(database)/documents/chat_rooms/$(room)/messages/$(id)).data.get('deleted',false);
+     allow create: if validFile() && index in ['1','2','3'] && int(index)<post().parts;
+     allow delete: if (inPath() || member()) && post().senderID==me() && post().deleted==true;
+    }
     allow delete: if (inPath() || member()) && post().senderID==me() && post().deleted==true;
    }
    match /messages/{id} {
     function send(d) {
-     return d.keys().hasOnly(['senderID','receiverID','message','timestamp','reply','kind'])
+     return d.keys().hasOnly(['senderID','receiverID','message','timestamp','reply','kind','parts'])
+      && (!('parts' in d) || (d.parts is int && d.parts>=2 && d.parts<=4 && d.kind in ['pdf','video']))
       && d.senderID==me() && ((inPath() && pair(me(),d.receiverID)) || (member() && d.receiverID==room)) && d.timestamp==request.time && validText(d.message)
       && (!('reply' in d) || (d.reply is string && d.reply.matches('^[A-Za-z0-9]{20}$') && exists(/databases/$(database)/documents/chat_rooms/$(room)/messages/$(d.reply))))
       && getAfter(/databases/$(database)/documents/chat_rooms/$(room)).data.last==id
       && (group() || allowed(me(),d.receiverID))
-      && (!('kind' in d) || (d.kind in ['photo','audio','pdf'] && existsAfter(/databases/$(database)/documents/chat_rooms/$(room)/files/$(id))));
+      && (!('kind' in d) || (d.kind in ['photo','audio','pdf','video'] && existsAfter(/databases/$(database)/documents/chat_rooms/$(room)/files/$(id))));
     }
     function edit(d) {
      return resource.data.senderID==me() && d.diff(resource.data).affectedKeys().hasOnly(['message','edited','deleted'])

@@ -7,6 +7,15 @@ typedef Data = Map<String, dynamic>;
 typedef Doc = QueryDocumentSnapshot<Data>;
 
 typedef Attachment = ({String kind, Uint8List bytes, String name});
+const partSize = 768 * 1024;
+const maxUpload = partSize * 4;
+List<Uint8List> splitFile(Uint8List bytes) {
+  if (bytes.isEmpty || bytes.length > maxUpload) throw const FormatException();
+  return [
+    for (int i = 0; i < bytes.length; i += partSize)
+      Uint8List.sublistView(bytes, i, (i + partSize).clamp(0, bytes.length))
+  ];
+}
 
 bool isGroup(String id) => id.startsWith('g-');
 
@@ -42,13 +51,17 @@ class ChatService {
     });
   }
 
-  Future<void> postStatus(String? text) {
+  Future<void> postStatus(String? text, [Attachment? media]) {
     final batch = db.batch();
     final ref = profile.collection('status').doc('current');
     if (text == null) {
       batch.delete(ref);
     } else {
-      batch.set(ref, {'text': text, 'created': FieldValue.serverTimestamp()});
+      batch.set(ref, {
+        'text': text,
+        'created': FieldValue.serverTimestamp(),
+        if (media != null) ...{'kind': media.kind, 'bytes': Blob(media.bytes)}
+      });
     }
     batch.update(profile, {
       'statusAt':
@@ -125,11 +138,18 @@ class ChatService {
       'message': body,
       'timestamp': FieldValue.serverTimestamp(),
       if (reply != null) 'reply': reply,
-      if (file != null) 'kind': file.kind
+      if (file != null) 'kind': file.kind,
+      if (file != null && file.bytes.length > partSize)
+        'parts': (file.bytes.length / partSize).ceil(),
     });
     if (file != null) {
-      batch.set(
-          room(peer).collection('files').doc(id), {'bytes': Blob(file.bytes)});
+      final ref = room(peer).collection('files').doc(id);
+      final pieces = splitFile(file.bytes);
+      batch.set(ref, {'bytes': Blob(pieces.first)});
+      for (int i = 1; i < pieces.length; i++) {
+        batch
+            .set(ref.collection('parts').doc('$i'), {'bytes': Blob(pieces[i])});
+      }
     }
     return batch.commit();
   }
@@ -142,8 +162,11 @@ class ChatService {
       'edited': FieldValue.serverTimestamp()
     });
     if (text == null && doc.data().containsKey('kind')) {
-      batch
-          .delete(doc.reference.parent.parent!.collection('files').doc(doc.id));
+      final ref = doc.reference.parent.parent!.collection('files').doc(doc.id);
+      batch.delete(ref);
+      for (int i = 1; i < (doc.data()['parts'] ?? 1); i++) {
+        batch.delete(ref.collection('parts').doc('$i'));
+      }
     }
     return batch.commit();
   }

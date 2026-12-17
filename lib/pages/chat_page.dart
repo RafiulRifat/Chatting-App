@@ -104,7 +104,8 @@ class _ChatPageState extends State<ChatPage> {
       }
     } catch (_) {
       if (mounted) {
-        toast(context, 'Use a JPG or PNG up to 8 MB, or a PDF up to 240 KB.');
+        toast(context,
+            'Use a JPG or PNG up to 8 MB, or an MP4 or PDF up to 3 MB.');
       }
     }
   }

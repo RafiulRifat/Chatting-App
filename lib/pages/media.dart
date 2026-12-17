@@ -11,6 +11,7 @@ import 'package:record/record.dart';
 import 'package:share_plus/share_plus.dart';
 import '../services/chat/chat_service.dart';
 import 'tools.dart';
+import 'clip.dart';
 
 const maxFile = 240 * 1024;
 Uint8List photoEncode((Uint8List, bool) args) {
@@ -36,15 +37,22 @@ Uint8List photoEncode((Uint8List, bool) args) {
 Future<Attachment?> pick(bool lite) async {
   final f = await openFile(acceptedTypeGroups: [
     const XTypeGroup(
-        label: 'Photos or PDF',
-        extensions: ['png', 'jpeg', 'jpg', 'pdf'],
-        mimeTypes: ['image/png', 'image/jpeg', 'application/pdf'])
+        label: 'Photos, MP4 or PDF',
+        extensions: ['png', 'jpeg', 'jpg', 'pdf', 'mp4'],
+        mimeTypes: ['image/png', 'image/jpeg', 'application/pdf', 'video/mp4'])
   ]);
   if (f == null) return null;
   if (await f.length() > 8 * 1024 * 1024) throw const FormatException();
   final bytes = await f.readAsBytes();
+  if (f.name.toLowerCase().endsWith('.mp4')) {
+    if (bytes.length > maxUpload ||
+        bytes.length < 12 ||
+        String.fromCharCodes(bytes.sublist(4, 8)) != 'ftyp')
+      throw const FormatException();
+    return (kind: 'video', bytes: bytes, name: 'Video');
+  }
   if (f.name.toLowerCase().endsWith('.pdf')) {
-    if (bytes.length > maxFile ||
+    if (bytes.length > maxUpload ||
         String.fromCharCodes(bytes.take(5)) != '%PDF-') {
       throw const FormatException();
     }
@@ -165,14 +173,26 @@ class MediaButton extends StatelessWidget {
             ? 'View photo'
             : kind == 'audio'
                 ? 'Listen'
-                : 'Save PDF'),
+                : kind == 'video'
+                    ? 'Watch video'
+                    : 'Save PDF'),
         onPressed: () async {
           try {
             final file = await doc.reference.parent.parent!
                 .collection('files')
                 .doc(doc.id)
                 .get(const GetOptions(source: Source.server));
-            final bytes = (file.data()!['bytes'] as Blob).bytes;
+            final buffer = BytesBuilder(copy: false)
+              ..add((file.data()!['bytes'] as Blob).bytes);
+            final n = doc.data()['parts'] ?? 1;
+            for (int i = 1; i < n && i <= 3; i++) {
+              final part = await file.reference
+                  .collection('parts')
+                  .doc('$i')
+                  .get(const GetOptions(source: Source.server));
+              buffer.add((part.data()!['bytes'] as Blob).bytes);
+            }
+            final bytes = buffer.takeBytes();
             if (!context.mounted) return;
             if (kind == 'pdf') {
               if (String.fromCharCodes(bytes.take(5)) != '%PDF-') {
@@ -220,6 +240,7 @@ Future<bool> preview(BuildContext context, Attachment f, bool sending) async =>
                                 errorBuilder: (_, __, ___) =>
                                     const Text('Unsupported photo')))),
                   if (f.kind == 'audio') AudioNote(f.bytes),
+                  if (f.kind == 'video') Flexible(child: ClipPreview(f.bytes)),
                   Text('${(f.bytes.length / 1024).ceil()} KB')
                 ]),
                 actions: [

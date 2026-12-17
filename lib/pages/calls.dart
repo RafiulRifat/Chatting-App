@@ -19,8 +19,9 @@ StreamSubscription<DocumentSnapshot<Data>> listenCalls(
         last == d['key'] ||
         snap.metadata.isFromCache) return;
     final at = d['at'] as Timestamp?;
-    if (at == null || DateTime.now().difference(at.toDate()).inSeconds >= 60)
+    if (at == null || DateTime.now().difference(at.toDate()).inSeconds >= 60) {
       return;
+    }
     last = d['key'];
     _busy = true;
     try {
@@ -41,8 +42,9 @@ Future<void> dial(BuildContext c, ChatService chat, String peer, String name,
     bool video) async {
   if (_busy) return;
   if (!await confirm(c,
-      'Start a ${video ? "video" : "voice"} call with $name? Direct calls share network addresses with the other person. Both users must have the app open.'))
+      'Start a ${video ? "video" : "voice"} call with $name? Direct calls share network addresses with the other person. Both users must have the app open.')) {
     return;
+  }
   if (!c.mounted || _busy) return;
   _busy = true;
   try {
@@ -175,9 +177,10 @@ class _Call extends State<CallScreen> {
         if (s == RTCIceGatheringState.RTCIceGatheringStateComplete &&
             !gathering.isCompleted) gathering.complete();
       };
-      if (widget.incoming != null)
+      if (widget.incoming != null) {
         await p.setRemoteDescription(
             RTCSessionDescription(widget.incoming!['offer'], 'offer'));
+      }
       await p.setLocalDescription(widget.incoming == null
           ? await p.createOffer()
           : await p.createAnswer());
@@ -228,8 +231,9 @@ class _Call extends State<CallScreen> {
   void end() {
     if (ending) return;
     ending = true;
-    if (mounted && ModalRoute.of(context)?.isCurrent == true)
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
       Navigator.pop(context);
+    }
   }
 
   @override

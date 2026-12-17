@@ -349,6 +349,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 final value = await prompt(context, 'Your update', 480);
                 if (value != null) await run(() => chat.postStatus(value));
               })),
+      ListTile(
+          leading: const Icon(Icons.perm_media_outlined),
+          title: const Text('Share a photo or short MP4'),
+          subtitle: const Text(
+              'Visible for 24 hours to unblocked accounts. Up to 768 KB. Replaces your previous update.'),
+          onTap: () => run(() async {
+                final f = await pick(true);
+                if (f == null || !mounted) return;
+                if (f.kind == 'pdf' || f.bytes.length > partSize) {
+                  toast(context, 'Choose a photo or MP4 under 768 KB.');
+                  return;
+                }
+                if (await preview(context, f, true))
+                  await chat.postStatus(f.name, f);
+              })),
       for (final id in ids)
         Card(
             child: ListTile(
@@ -368,6 +383,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                           .doc('current')
                           .get();
                       if (!mounted || !d.exists) return;
+                      final value = d.data()!;
+                      if (!recent(value['created'], 1440)) return;
+                      if (value['kind'] != null) {
+                        await preview(
+                            context,
+                            (
+                              kind: value['kind'] as String,
+                              bytes: (value['bytes'] as Blob).bytes,
+                              name: all[id]!['name'] as String
+                            ),
+                            false);
+                        return;
+                      }
                       await showDialog<void>(
                           context: context,
                           builder: (ctx) => AlertDialog(
