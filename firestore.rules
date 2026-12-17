@@ -9,6 +9,12 @@ service cloud.firestore {
        && !exists(/databases/$(database)/documents/profiles/$(b)/blocked/$(a));
   }
   function admin() {return signed() && request.auth.token.get('moderator',false)==true;}
+  match /deletion_requests/{uid} {
+    allow get: if signed() && (me()==uid || admin());
+    allow list: if admin();
+    allow create: if signed() && me()==uid && request.resource.data=={'at':request.time};
+    allow delete: if signed() && me()==uid;
+  }
   match /reports/{id} {
    allow create: if signed() && request.resource.data.keys().hasOnly(['author','subject','reason','created','excerpt'])
      && request.resource.data.author==me() && request.resource.data.created==request.time
@@ -34,7 +40,8 @@ service cloud.firestore {
     allow update: if me()==uid && request.resource.data=={'from':from,'accepted':true};
    }
    allow read: if signed();
-   allow create, update: if signed() && me()==uid && request.resource.data.keys().hasOnly(['name','bio','active','statusAt','avatar','handle'])
+   allow create, update: if signed() && me()==uid && request.resource.data.keys().hasOnly(['name','bio','active','statusAt','avatar','handle','photo'])
+      && (!('photo' in request.resource.data) || (request.resource.data.photo is bytes && request.resource.data.photo.size()<=16384))
       && request.resource.data.get('bio','') is string && request.resource.data.get('bio','').size()<=140
       && request.resource.data.get('avatar',0) is int
       && (request.resource.data.get('active',null)==null || request.resource.data.active==request.time || request.resource.data.active==resource.data.get('active',null))

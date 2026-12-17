@@ -11,6 +11,10 @@ const palettes = [
 ];
 Widget avatar(Data person, {double radius = 25}) => CircleAvatar(
     radius: radius,
+    foregroundImage: person['photo'] is Blob
+        ? ResizeImage(MemoryImage((person['photo'] as Blob).bytes), width: 128)
+        : null,
+    onForegroundImageError: person['photo'] is Blob ? (_, __) {} : null,
     backgroundColor: palettes[(person['avatar'] ?? 0) % palettes.length],
     foregroundColor: Colors.white,
     child: Text(

@@ -290,3 +290,12 @@ class _AudioNoteState extends State<AudioNote> {
                 child: Text('$speed×'))
           ]));
 }
+
+Future<Uint8List?> profileImage() async {
+  final f = await pick(true);
+  if (f == null || f.kind != 'photo') return null;
+  final square = img.copyResizeCropSquare(img.decodeJpg(f.bytes)!, size: 128);
+  final bytes = img.encodeJpg(square, quality: 68);
+  if (bytes.length > 16384) throw const FormatException();
+  return bytes;
+}

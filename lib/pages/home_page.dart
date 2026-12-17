@@ -9,6 +9,8 @@ import '../services/chat/chat_service.dart';
 import '../themes/theme_provider.dart';
 import 'chat_page.dart';
 import 'tools.dart';
+import 'safety.dart';
+import 'media.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -236,6 +238,28 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final user = FirebaseAuth.instance.currentUser!;
     return ListView(padding: const EdgeInsets.all(16), children: [
       Center(child: avatar(mine, radius: 40)),
+      Wrap(alignment: WrapAlignment.center, children: [
+        TextButton(
+            onPressed: () => run(() async {
+                  final image = await profileImage();
+                  if (image == null || !mounted) return;
+                  if (await confirm(
+                      context, 'Show this profile photo to signed-in users?'))
+                    await chat.profile.update({'photo': Blob(image)});
+                }),
+            child: const Text('Set photo')),
+        if (mine.containsKey('photo'))
+          TextButton(
+              onPressed: () => run(
+                  () => chat.profile.update({'photo': FieldValue.delete()})),
+              child: const Text('Remove photo'))
+      ]),
+      ListTile(
+          leading: const Icon(Icons.shield_outlined),
+          title: const Text('Safety & privacy'),
+          subtitle: const Text('Reports, data and account deletion requests'),
+          onTap: () => Navigator.push(context,
+              MaterialPageRoute(builder: (_) => const SafetyCenter()))),
       const SizedBox(height: 12),
       Center(
           child: Text(mine['name'],
@@ -714,15 +738,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                                           };
                                                           return ListTile(
                                                               contentPadding:
-                                                                  const EdgeInsets.only(
+                                                                  const EdgeInsets
+                                                                      .only(
                                                                       left: 16,
                                                                       right: 4),
                                                               leading: g
                                                                   ? const CircleAvatar(
                                                                       radius:
                                                                           25,
-                                                                      child: Icon(Icons
-                                                                          .groups))
+                                                                      child: Icon(
+                                                                          Icons
+                                                                              .groups))
                                                                   : Badge(
                                                                       isLabelVisible:
                                                                           active,
@@ -787,8 +813,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                                                     subtitle
                                                                   ].join(' · '),
                                                                   maxLines: 2,
-                                                                  overflow: TextOverflow
-                                                                      .ellipsis),
+                                                                  overflow:
+                                                                      TextOverflow
+                                                                          .ellipsis),
                                                               trailing: Row(
                                                                   mainAxisSize:
                                                                       MainAxisSize
@@ -836,10 +863,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                                                               }
                                                                             }))
                                                                   ]),
-                                                              onTap: () => Navigator.push(
-                                                                  context,
-                                                                  MaterialPageRoute(
-                                                                      builder: (_) => ChatPage(name: name(id), peer: id, people: people, lite: pref['lite'] == true))));
+                                                              onTap: () {
+                                                                ScaffoldMessenger.of(
+                                                                        context)
+                                                                    .removeCurrentSnackBar();
+                                                                Navigator.push(
+                                                                    context,
+                                                                    MaterialPageRoute(
+                                                                        builder: (_) => ChatPage(
+                                                                            name: name(
+                                                                                id),
+                                                                            peer:
+                                                                                id,
+                                                                            people:
+                                                                                people,
+                                                                            lite:
+                                                                                pref['lite'] == true)));
+                                                              });
                                                         }))
                                           ]);
                                         })))))))));
