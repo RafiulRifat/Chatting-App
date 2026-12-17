@@ -14,8 +14,9 @@ SecretKey _key(String value) {
 
 Future<String> seal(String input, String key, String path) async {
   final bytes = utf8.encode(input);
-  if (bytes.length > 1400 || input.trim().isEmpty)
+  if (bytes.length > 1400 || input.trim().isEmpty) {
     throw const FormatException();
+  }
   final box = await _cipher.encrypt(bytes,
       secretKey: _key(key), aad: utf8.encode(path));
   return sealedPrefix + base64UrlEncode(box.concatenation());
@@ -63,9 +64,10 @@ class _Note extends State<PrivateNote> {
         if (mounted) setState(() => result = value);
       }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() =>
             error = 'Check the key and message. Maximum 1,400 UTF-8 bytes.');
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -98,11 +100,12 @@ class _Note extends State<PrivateNote> {
                 TextButton(
                     onPressed: () async {
                       final s = await makeKey();
-                      if (mounted)
+                      if (mounted) {
                         setState(() {
                           keyInput.text = s;
                           show = true;
                         });
+                      }
                     },
                     child: const Text('Generate new key')),
                 TextField(

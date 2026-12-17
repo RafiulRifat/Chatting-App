@@ -327,9 +327,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           title: Text('Privacy'),
           subtitle: Text(
               'Messages are stored in Firebase without end-to-end encryption. Group members can see all group history. Blocking stops direct messages.')),
-      ListTile(
-          leading: const Icon(Icons.logout),
-          title: const Text('Sign out'),
+      const ListTile(
+          leading: Icon(Icons.logout),
+          title: Text('Sign out'),
           onTap: signOutSafely)
     ]);
   }
@@ -443,10 +443,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   tooltip: 'Toggle theme',
                   onPressed: context.read<ThemeProvider>().toggleTheme,
                   icon: const Icon(Icons.contrast)),
-              IconButton(
+              const IconButton(
                   tooltip: 'Sign out',
                   onPressed: signOutSafely,
-                  icon: const Icon(Icons.logout))
+                  icon: Icon(Icons.logout))
             ]),
         bottomNavigationBar: NavigationBar(
             selectedIndex: tab,

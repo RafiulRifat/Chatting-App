@@ -45,8 +45,9 @@ class _Ops extends State<Operations> {
     try {
       await task();
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         toast(context, 'Request failed. Check credentials and connection.');
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -56,8 +57,9 @@ class _Ops extends State<Operations> {
     final fcm = FirebaseMessaging.instance;
     if (enabled) {
       final permission = await fcm.requestPermission();
-      if (permission.authorizationStatus != AuthorizationStatus.authorized)
+      if (permission.authorizationStatus != AuthorizationStatus.authorized) {
         throw StateError('Permission required');
+      }
       final token = await fcm.getToken();
       if (token == null) throw StateError('Unavailable');
       await device.set({'token': token});

@@ -77,7 +77,7 @@ class _Call extends State<CallScreen> {
       .doc(widget.incoming == null ? widget.peer : widget.chat.me);
   late final key = widget.incoming?['key'] ?? widget.chat.rooms.doc().id;
   StreamSubscription<DocumentSnapshot<Data>>? sub;
-  Timer? timeout;
+  Timer? timeout, disconnect;
   String status = 'Connecting…';
   bool accepted = false,
       answered = false,
@@ -160,11 +160,17 @@ class _Call extends State<CallScreen> {
       p.onConnectionState = (s) {
         if (!mounted || ending) return;
         if (s == RTCPeerConnectionState.RTCPeerConnectionStateConnected) {
+          disconnect?.cancel();
           timeout?.cancel();
           setState(() {
             connected = true;
             status = 'Connected';
           });
+        }
+        if (s == RTCPeerConnectionState.RTCPeerConnectionStateDisconnected) {
+          disconnect?.cancel();
+          disconnect = Timer(const Duration(seconds: 15), end);
+          setState(() => status = 'Reconnecting…');
         }
         if (s == RTCPeerConnectionState.RTCPeerConnectionStateFailed ||
             s == RTCPeerConnectionState.RTCPeerConnectionStateClosed) end();
@@ -240,6 +246,7 @@ class _Call extends State<CallScreen> {
   void dispose() {
     ending = true;
     timeout?.cancel();
+    disconnect?.cancel();
     sub?.cancel();
     closeSignal();
     for (final t in stream?.getTracks() ?? <MediaStreamTrack>[]) {

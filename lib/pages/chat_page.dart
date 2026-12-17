@@ -437,13 +437,13 @@ class _ChatPageState extends State<ChatPage> {
                       })
                 ]),
           actions: [
-            if (!group)
+            if (!group && !searching)
               IconButton(
                   tooltip: 'Voice call',
                   icon: const Icon(Icons.call_outlined),
                   onPressed: () =>
                       dial(context, chat, widget.peer, widget.name, false)),
-            if (!group)
+            if (!group && !searching)
               IconButton(
                   tooltip: 'Video call',
                   icon: const Icon(Icons.videocam_outlined),
@@ -480,8 +480,9 @@ class _ChatPageState extends State<ChatPage> {
                       final value = await showDialog<String>(
                           context: context,
                           builder: (_) => PrivateNote(ref.path));
-                      if (mounted && value != null)
+                      if (mounted && value != null) {
                         await send(ref.id, value, null);
+                      }
                       return;
                     }
                     if (v == 'group') {
