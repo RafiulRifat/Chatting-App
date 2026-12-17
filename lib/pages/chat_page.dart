@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'media.dart';
+import 'calls.dart';
 import 'tools.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -143,8 +144,7 @@ class _ChatPageState extends State<ChatPage> {
                     ListTile(
                         contentPadding: EdgeInsets.zero,
                         title: Text(widget.people[id]?['name'] ?? 'Member'),
-                        subtitle:
-                            Text(ownerId == id ? 'Owner' : 'Member'),
+                        subtitle: Text(ownerId == id ? 'Owner' : 'Member'),
                         trailing: owner && id != chat.me
                             ? PopupMenuButton<String>(
                                 onSelected: (v) async {
@@ -435,6 +435,18 @@ class _ChatPageState extends State<ChatPage> {
                       })
                 ]),
           actions: [
+            if (!group)
+              IconButton(
+                  tooltip: 'Voice call',
+                  icon: const Icon(Icons.call_outlined),
+                  onPressed: () =>
+                      dial(context, chat, widget.peer, widget.name, false)),
+            if (!group)
+              IconButton(
+                  tooltip: 'Video call',
+                  icon: const Icon(Icons.videocam_outlined),
+                  onPressed: () =>
+                      dial(context, chat, widget.peer, widget.name, true)),
             PopupMenuButton<String>(
                 itemBuilder: (_) => [
                       if (group)

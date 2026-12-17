@@ -11,6 +11,7 @@ import 'chat_page.dart';
 import 'tools.dart';
 import 'safety.dart';
 import 'media.dart';
+import 'calls.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -66,9 +67,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   String query = '';
   final titles = ['Chats', 'People', 'Updates', 'Profile'];
+  StreamSubscription<DocumentSnapshot<Data>>? calls;
   @override
   void initState() {
     super.initState();
+    calls = listenCalls(context, chat);
     WidgetsBinding.instance.addObserver(this);
     pulse = Timer.periodic(const Duration(minutes: 2), (_) {
       if (mounted && visible) {
@@ -95,6 +98,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     pulse?.cancel();
+    calls?.cancel();
     filter.dispose();
     super.dispose();
   }

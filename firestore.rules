@@ -9,6 +9,26 @@ service cloud.firestore {
        && !exists(/databases/$(database)/documents/profiles/$(b)/blocked/$(a));
   }
   function admin() {return signed() && request.auth.token.get('moderator',false)==true;}
+  match /calls/{to} {
+    function offer(d) {
+      let room=me()<to ? me()+'_'+to : to+'_'+me();
+      return me()!=to && d.keys().hasOnly(['from','at','key','offer','state','video']) && d.from==me()
+       && d.at==request.time && d.key.matches('^[A-Za-z0-9]{20}$') && d.state=='ringing'
+       && d.video is bool && d.offer is string && d.offer.size()<=65536 && allowed(me(),to)
+       && exists(/databases/$(database)/documents/chat_rooms/$(room));
+    }
+    function respond(d,old) {
+      let changed=d.diff(old).affectedKeys();
+      return (me()==to || me()==old.from) && d.key==old.key && (
+       (d.state=='ended' && changed.hasOnly(['state','offer','answer']) && !('offer' in d || 'answer' in d)) ||
+       (me()==to && old.state=='ringing' && old.at+duration.value(60,'s')>request.time && allowed(to,old.from)
+        && changed.hasOnly(['answer','state']) && d.state=='accepted' && d.answer is string && d.answer.size()<=65536));
+    }
+    allow get: if signed() && (me()==to || me()==resource.data.from);
+    allow create: if signed() && offer(request.resource.data);
+    allow update: if signed() && (respond(request.resource.data,resource.data) ||
+      ((resource.data.state=='ended'||resource.data.at+duration.value(90,'s')<request.time) && offer(request.resource.data)));
+  }
   match /deletion_requests/{uid} {
     allow get: if signed() && (me()==uid || admin());
     allow list: if admin();
