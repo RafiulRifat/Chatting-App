@@ -54,9 +54,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           pref['mute']?.contains(peer) != true &&
           pref['archive']?.contains(peer) != true) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && ModalRoute.of(context)?.isCurrent == true)
+          if (mounted && ModalRoute.of(context)?.isCurrent == true) {
             toast(context,
                 "New message · ${d['title'] ?? users[sender]?['name'] ?? 'Chat'}");
+          }
         });
       }
     }
@@ -244,8 +245,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   final image = await profileImage();
                   if (image == null || !mounted) return;
                   if (await confirm(
-                      context, 'Show this profile photo to signed-in users?'))
+                      context, 'Show this profile photo to signed-in users?')) {
                     await chat.profile.update({'photo': Blob(image)});
+                  }
                 }),
             child: const Text('Set photo')),
         if (mine.containsKey('photo'))

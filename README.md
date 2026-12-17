@@ -2,7 +2,7 @@
 
 [Open the chat site](https://rafiulrifat.github.io/Chatting-App/) · [Flutter client](https://rafiulrifat.github.io/Chatting-App/app/) · [Build checks](https://github.com/RafiulRifat/Chatting-App/actions/workflows/chat.yml)
 
-Kotha Barta is a Flutter and Firebase app for one-to-one conversations on Android and the web. The landing page also includes a local practice conversation that uses fictional people and browser storage.
+Kotha Barta is a Flutter and Firebase messaging beta for Android and the web. The landing page also includes a local practice conversation that uses fictional people and browser storage.
 
 ## Try it
 
@@ -10,13 +10,21 @@ Kotha Barta is a Flutter and Firebase app for one-to-one conversations on Androi
 2. Choose a display name. Signed-in accounts can discover each other by name. Names can repeat. Verify your contact before sharing anything.
 3. Send a message, then open the conversation on the second device. The inbox shows unread conversations. Seen marks the latest message when a recipient opens the chat.
 4. Open a message menu to reply, copy, react or change your own message. Replies reference the source message. Search covers loaded history. Load earlier messages in groups of 40.
-5. Use the contact menu to block or unblock. Blocking prevents new messages in either direction. Previously stored messages remain visible to participants.
+5. Use the contact menu to block or unblock direct messages. Previous messages remain visible. A direct block does not hide either account in a shared group.
+
+## Groups, media and safety
+
+- Share a group code privately. Anyone with the code can join and read history until the group reaches 32 members. Owners can rename the group, transfer ownership and remove members. Removal blocks that account from rejoining. Allow rejoin restores eligibility without adding them automatically. A different account can still use the code.
+- Try pinning, archiving, muting, starring, forwarding and saving a draft. Test delivery and read indicators with a second signed-in device. Mute applies to in-app alerts.
+- Use sample JPG or PNG images, short voice notes or small PDFs. Firestore limits in this app cap each stored attachment at 240 KiB and profile pictures at 16 KiB. Monitor free quotas before wider distribution.
+- Signed-in users can see profile photos and display information. Text updates disappear from the interface after 24 hours. That does not guarantee deletion from storage.
+- Reports include an excerpt. The review queue requires a trusted server-issued moderator claim. Account removal requests can be cancelled while pending and require manual processing. A request alone does not delete an account. Assign a verified reviewer and establish a deletion procedure before accepting real customer data.
 
 ## Implementation
 
 - Firebase Authentication handles email, password and recovery. The display directory contains names and identifiers. Email addresses stay out of message payloads.
 - The client sorts both Firebase UIDs for a stable room path. A Firestore batch commits each new message and room head together. The client reuses the message ID for retries. Server timestamps drive the timeline.
-- Firestore rules restrict reads to the pair, enforce ownership of edits, reactions and read markers, and check private block lists. Deleting a message clears its body and keeps a tombstone.
+- Firestore rules check direct participants or group membership and enforce ownership of edits, reactions and read markers. Deleting a message clears its body and keeps a tombstone.
 - Messages are stored in Firestore without end-to-end encryption. Use sample data for portfolio testing. The signed-in directory currently loads all profiles. Large-scale operation would require bounded discovery, abuse prevention and a retention policy.
 - The new project has a separate account store. Previous Firebase accounts and messages were not imported. Only Android and web are connected. Existing Apple scaffolding requires new client registration.
 
@@ -49,4 +57,4 @@ flutter build web --web-renderer html --base-href /Chatting-App/app/ --pwa-strat
 
 Publish the web build in Chatting-App/app/ and demo/index.html in Chatting-App/ on the portfolio Pages repository. Verify the original CV URL and both modes. Keep the existing Pages URL stable.
 
-Future work includes phone testing, group conversations, media and voice notes, push notifications, calls and a separate encryption design.
+Before wider release, test real Android devices, network interruptions, microphone permissions and media playback. Background push notifications, audio and video calls and end-to-end encryption remain future work.

@@ -70,9 +70,19 @@ service cloud.firestore {
     return group() && d.members is list && d.members.size()<=32 && d.members.toSet().size()==d.members.size() && d.owner in d.members && (
       (me()==old.owner && keys.hasOnly(['title','owner','members']) && d.members.hasOnly(old.members) && validText(d.title) && d.title.size()<=48) ||
       (keys.hasOnly(['members']) && (
-       (!(me() in old.members) && d.members==old.members.concat([me()])) ||
+       (!(me() in old.members) && d.members==old.members.concat([me()])
+         && !exists(/databases/$(database)/documents/chat_rooms/$(room)/excluded/$(me()))) ||
        (me() in old.members && d.members==old.members.removeAll([me()]))
       )));
+   }
+   match /excluded/{uid} {
+    function owner() {
+     return signed() && group() && get(/databases/$(database)/documents/chat_rooms/$(room)).data.owner==me();
+    }
+    allow read,delete: if owner();
+    allow create: if owner() && uid!=me() && request.resource.data=={'at':request.time}
+      && uid in get(/databases/$(database)/documents/chat_rooms/$(room)).data.members
+      && !(uid in getAfter(/databases/$(database)/documents/chat_rooms/$(room)).data.members);
    }
    function nextGroup(d){
     let ref=/databases/$(database)/documents/chat_rooms/$(room)/messages/$(d.last);

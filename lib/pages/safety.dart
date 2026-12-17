@@ -20,8 +20,9 @@ class _SafetyState extends State<SafetyCenter> {
         context,
         cancel
             ? 'Cancel the pending request?'
-            : 'Request removal of your account and associated data? A moderator must process this request.'))
+            : 'Request removal of your account and associated data? A moderator must process this request.')) {
       return;
+    }
     try {
       if (cancel) {
         await request.delete();
@@ -107,12 +108,15 @@ class Moderation extends StatelessWidget {
                       .limit(80)
                       .snapshots(),
                   builder: (ctx, s) {
-                    if (s.hasError)
+                    if (s.hasError) {
                       return const Center(child: Text('Access unavailable'));
-                    if (!s.hasData)
+                    }
+                    if (!s.hasData) {
                       return const Center(child: CircularProgressIndicator());
-                    if (s.data!.docs.isEmpty)
+                    }
+                    if (s.data!.docs.isEmpty) {
                       return const Center(child: Text('No requests'));
+                    }
                     return ListView(children: [
                       for (final doc in s.data!.docs)
                         if (collection == 'reports')
@@ -130,8 +134,9 @@ class Moderation extends StatelessWidget {
                                               doc.data()['resolved'] != true
                                         });
                                       } catch (_) {
-                                        if (ctx.mounted)
+                                        if (ctx.mounted) {
                                           toast(ctx, 'Update failed');
+                                        }
                                       }
                                     },
                                     child: Text(doc.data()['resolved'] == true

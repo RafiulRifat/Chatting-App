@@ -94,7 +94,8 @@ class _ChatPageState extends State<ChatPage> {
           ? await showDialog<Attachment>(
               context: context, builder: (_) => const VoiceNote())
           : await pick(widget.lite);
-      if (file == null || !mounted) return;
+      if (!mounted) return;
+      if (file == null) return;
       if (await preview(context, file, true) && mounted) {
         send(chat.messages(widget.peer).doc().id, file.name, reply, file);
         setState(() => reply = null);
@@ -108,7 +109,13 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<void> manage() async {
     final room = chat.room(widget.peer);
-    final data = (await room.get()).data();
+    Data? data;
+    try {
+      data = (await room.get()).data();
+    } catch (_) {
+      if (mounted) warn();
+      return;
+    }
     if (!mounted || data == null) return;
     final owner = data['owner'] == chat.me;
     final ids = List<String>.from(data['members']);
@@ -142,14 +149,23 @@ class _ChatPageState extends State<ChatPage> {
                                       ctx,
                                       v == 'transfer'
                                           ? 'Transfer group ownership?'
-                                          : 'Remove this member?')) {
+                                          : 'Remove this member and block this account from rejoining?')) {
                                     try {
-                                      await room.update(v == 'transfer'
-                                          ? {'owner': id}
-                                          : {
-                                              'members':
-                                                  FieldValue.arrayRemove([id])
+                                      if (v == 'transfer') {
+                                        await room.update({'owner': id});
+                                      } else {
+                                        final batch = chat.db.batch();
+                                        batch.update(room, {
+                                          'members':
+                                              FieldValue.arrayRemove([id])
+                                        });
+                                        batch.set(
+                                            room.collection('excluded').doc(id),
+                                            {
+                                              'at': FieldValue.serverTimestamp()
                                             });
+                                        await batch.commit();
+                                      }
                                       if (ctx.mounted) Navigator.pop(ctx);
                                     } catch (_) {
                                       warn();
@@ -164,7 +180,35 @@ class _ChatPageState extends State<ChatPage> {
                                           value: 'remove',
                                           child: Text('Remove'))
                                     ])
-                            : null)
+                            : null),
+                  if (owner)
+                    StreamBuilder<QuerySnapshot<Data>>(
+                      stream: room.collection('excluded').snapshots(),
+                      builder: (ctx, snapshot) => Column(children: [
+                        if (snapshot.hasError)
+                          const Text('Could not load removed members.'),
+                        for (final entry in snapshot.data?.docs ??
+                            <QueryDocumentSnapshot<Data>>[])
+                          ListTile(
+                            title: Text(
+                                widget.people[entry.id]?['name'] ?? entry.id),
+                            subtitle: const Text('Removed'),
+                            trailing: TextButton(
+                              onPressed: () async {
+                                if (!await confirm(ctx,
+                                    'Allow this account to join again using the code?'))
+                                  return;
+                                try {
+                                  await entry.reference.delete();
+                                } catch (_) {
+                                  if (mounted) warn();
+                                }
+                              },
+                              child: const Text('Allow rejoin'),
+                            ),
+                          )
+                      ]),
+                    )
                 ])),
                 actions: [
                   if (owner)
