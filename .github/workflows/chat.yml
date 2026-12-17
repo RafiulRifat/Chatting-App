@@ -17,7 +17,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npx --yes firebase-tools@14.22.0 emulators:exec --only firestore,auth --project demo-kotha "node test/firestore.mjs"
+      - run: npm ci --prefix worker --ignore-scripts --no-audit --no-fund
+      - run: npx --yes firebase-tools@14.22.0 emulators:exec --only firestore,auth --project demo-kotha "node test/firestore.mjs && node worker/test.mjs"
   client:
     runs-on: ubuntu-latest
     timeout-minutes: 20

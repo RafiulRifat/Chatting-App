@@ -29,6 +29,17 @@ service cloud.firestore {
     allow update: if signed() && (respond(request.resource.data,resource.data) ||
       ((resource.data.state=='ended'||resource.data.at+duration.value(90,'s')<request.time) && offer(request.resource.data)));
   }
+  match /operations/worker {allow get: if signed();}
+  match /devices/{uid} {
+    allow get,delete: if signed() && uid==me();
+    allow create,update: if signed() && uid==me() && request.resource.data.keys().hasOnly(['token'])
+      && request.resource.data.token is string && request.resource.data.token.size()>=30 && request.resource.data.token.size()<=4096;
+  }
+  match /erase_jobs/{uid} {
+    allow create: if signed() && me()==uid && request.resource.data=={'confirm':true,'at':request.time}
+      && request.auth.token.auth_time*1000>request.time.toMillis()-300000
+      && get(/databases/$(database)/documents/operations/worker).data.at+duration.value(5,'m')>request.time;
+  }
   match /deletion_requests/{uid} {
     allow get: if signed() && (me()==uid || admin());
     allow list: if admin();

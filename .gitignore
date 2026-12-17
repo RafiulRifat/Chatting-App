@@ -44,3 +44,8 @@ app.*.map.json
 .env
 .firebase/
 *-debug.log
+worker/node_modules/
+*.jks
+*.keystore
+android/key.properties
+*service-account*.json

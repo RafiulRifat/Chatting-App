@@ -1,0 +1,1 @@
+{"name":"kotha-barta-worker","private":true,"type":"module","scripts":{"start":"node worker.mjs","test":"node test.mjs"},"dependencies":{"firebase-admin":"^13.4.0"}}

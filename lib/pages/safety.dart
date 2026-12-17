@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'tools.dart';
+import 'operations.dart';
 import '../services/chat/chat_service.dart';
 
 class SafetyCenter extends StatefulWidget {
@@ -75,6 +76,7 @@ class _SafetyState extends State<SafetyCenter> {
                       : 'Submit a request for manual review.'),
                   onTap: () => deletion(exists));
             }),
+        const Operations(),
         FutureBuilder(
             future: token,
             builder: (_, s) => s.data?.claims?['moderator'] == true

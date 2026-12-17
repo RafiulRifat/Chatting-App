@@ -12,6 +12,7 @@ import 'tools.dart';
 import 'safety.dart';
 import 'media.dart';
 import 'calls.dart';
+import 'operations.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -329,7 +330,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ListTile(
           leading: const Icon(Icons.logout),
           title: const Text('Sign out'),
-          onTap: () => FirebaseAuth.instance.signOut())
+          onTap: signOutSafely)
     ]);
   }
 
@@ -444,7 +445,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   icon: const Icon(Icons.contrast)),
               IconButton(
                   tooltip: 'Sign out',
-                  onPressed: FirebaseAuth.instance.signOut,
+                  onPressed: signOutSafely,
                   icon: const Icon(Icons.logout))
             ]),
         bottomNavigationBar: NavigationBar(

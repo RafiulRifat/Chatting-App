@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import {initializeApp,deleteApp} from 'firebase-admin/app';
+import {getFirestore} from 'firebase-admin/firestore';
+import {getAuth} from 'firebase-admin/auth';
+import {notify,erase} from './service.mjs';
+for(const k of ['FIRESTORE_EMULATOR_HOST','FIREBASE_AUTH_EMULATOR_HOST']){
+ assert.match(process.env[k]||'',/^(localhost|127\.0\.0\.1):\d+$/);
+}
+const app=initializeApp({projectId:'demo-kotha'});
+const db=getFirestore(),auth=getAuth();
+const {uid}=await auth.createUser({});
+const room=db.doc('chat_rooms/g-'+uid);
+await room.set({members:[uid,'peer'],owner:uid,sender:uid,last:'first'});
+await db.doc('devices/peer').set({token:'dummy'});
+const sent=[];
+await notify(db,await room.get(),m=>sent.push(m));
+assert.equal(sent.length,1);
+assert.equal(sent[0].notification.body,'New message');
+await db.doc('profiles/peer/preferences/inbox').set({mute:[room.id]});
+await notify(db,await room.get(),m=>sent.push(m));
+assert.equal(sent.length,1);
+await db.doc('profiles/'+uid).set({name:'sample'});
+const msg=room.collection('messages').doc('first');
+await msg.set({senderID:uid,message:'private',kind:'pdf'});
+const file=room.collection('files').doc('first');
+await file.set({bytes:Buffer.from('a')});
+await file.collection('parts').doc('1').set({bytes:Buffer.from('b')});
+const job=db.doc('erase_jobs/'+uid);
+await job.set({confirm:true});
+await erase(db,auth,await job.get());
+assert.equal((await msg.get()).get('message'),'');
+assert.equal((await file.collection('parts').doc('1').get()).exists,false);
+assert.equal((await room.get()).get('owner'),'peer');
+assert.equal((await job.get()).exists,false);
+assert.equal((await db.doc('profiles/'+uid).get()).exists,false);
+await assert.rejects(auth.getUser(uid),{code:'auth/user-not-found'});
+console.log('Worker tests passed with mock push and emulated account');
+await deleteApp(app);
