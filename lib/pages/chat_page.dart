@@ -90,10 +90,11 @@ class _ChatPageState extends State<ChatPage> {
   Future<void> attach(bool voice) async {
     try {
       if (!mounted) return;
-      final file = voice
-          ? await showDialog<Attachment>(
+      final task = voice
+          ? showDialog<Attachment>(
               context: context, builder: (_) => const VoiceNote())
-          : await pick(widget.lite);
+          : pick(widget.lite);
+      final file = await task;
       if (!mounted) return;
       if (file == null) return;
       if (await preview(context, file, true) && mounted) {
@@ -109,7 +110,7 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<void> manage() async {
     final room = chat.room(widget.peer);
-    Data? data;
+    final Data? data;
     try {
       data = (await room.get()).data();
     } catch (_) {
@@ -117,12 +118,14 @@ class _ChatPageState extends State<ChatPage> {
       return;
     }
     if (!mounted || data == null) return;
+    final String groupTitle = data['title'];
+    final String ownerId = data['owner'];
     final owner = data['owner'] == chat.me;
     final ids = List<String>.from(data['members']);
     await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-                title: Text(data['title']),
+                title: Text(groupTitle),
                 content: SingleChildScrollView(
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                   const Text(
@@ -141,7 +144,7 @@ class _ChatPageState extends State<ChatPage> {
                         contentPadding: EdgeInsets.zero,
                         title: Text(widget.people[id]?['name'] ?? 'Member'),
                         subtitle:
-                            Text(data['owner'] == id ? 'Owner' : 'Member'),
+                            Text(ownerId == id ? 'Owner' : 'Member'),
                         trailing: owner && id != chat.me
                             ? PopupMenuButton<String>(
                                 onSelected: (v) async {
@@ -196,8 +199,9 @@ class _ChatPageState extends State<ChatPage> {
                             trailing: TextButton(
                               onPressed: () async {
                                 if (!await confirm(ctx,
-                                    'Allow this account to join again using the code?'))
+                                    'Allow this account to join again using the code?')) {
                                   return;
+                                }
                                 try {
                                   await entry.reference.delete();
                                 } catch (_) {
