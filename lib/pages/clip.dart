@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
-import 'clip_native.dart' if (dart.library.html) 'clip_web.dart';
+import 'clip_native.dart';
 
 class ClipPreview extends StatefulWidget {
   final Uint8List bytes;

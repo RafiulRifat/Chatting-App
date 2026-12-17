@@ -11,7 +11,7 @@ import 'package:record/record.dart';
 import 'package:share_plus/share_plus.dart';
 import '../services/chat/chat_service.dart';
 import 'tools.dart';
-import 'clip.dart';
+import 'clip.dart' if (dart.library.html) 'clip_web.dart';
 
 const maxFile = 240 * 1024;
 Uint8List photoEncode((Uint8List, bool) args) {
