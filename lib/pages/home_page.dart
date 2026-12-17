@@ -361,8 +361,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   toast(context, 'Choose a photo or MP4 under 768 KB.');
                   return;
                 }
-                if (await preview(context, f, true))
+                if (await preview(context, f, true)) {
                   await chat.postStatus(f.name, f);
+                }
               })),
       for (final id in ids)
         Card(

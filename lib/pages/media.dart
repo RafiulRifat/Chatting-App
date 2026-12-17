@@ -47,8 +47,9 @@ Future<Attachment?> pick(bool lite) async {
   if (f.name.toLowerCase().endsWith('.mp4')) {
     if (bytes.length > maxUpload ||
         bytes.length < 12 ||
-        String.fromCharCodes(bytes.sublist(4, 8)) != 'ftyp')
+        String.fromCharCodes(bytes.sublist(4, 8)) != 'ftyp') {
       throw const FormatException();
+    }
     return (kind: 'video', bytes: bytes, name: 'Video');
   }
   if (f.name.toLowerCase().endsWith('.pdf')) {

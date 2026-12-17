@@ -52,8 +52,9 @@ class _Clip extends State<ClipPreview> {
   Widget build(BuildContext c) {
     final v = video;
     if (failed) return const Text('Cannot play this MP4 on this device.');
-    if (v == null || !v.value.isInitialized)
+    if (v == null || !v.value.isInitialized) {
       return const CircularProgressIndicator();
+    }
     return Column(mainAxisSize: MainAxisSize.min, children: [
       Flexible(
           child: AspectRatio(

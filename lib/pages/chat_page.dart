@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'media.dart';
 import 'calls.dart';
+import 'sealed.dart';
 import 'tools.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -450,6 +451,10 @@ class _ChatPageState extends State<ChatPage> {
                       dial(context, chat, widget.peer, widget.name, true)),
             PopupMenuButton<String>(
                 itemBuilder: (_) => [
+                      if (!group)
+                        const PopupMenuItem(
+                            value: 'sealed',
+                            child: Text('Send encrypted note')),
                       if (group)
                         const PopupMenuItem(
                             value: 'group', child: Text('Manage group')),
@@ -470,6 +475,15 @@ class _ChatPageState extends State<ChatPage> {
                     ],
                 onSelected: (v) async {
                   try {
+                    if (v == 'sealed') {
+                      final ref = chat.messages(widget.peer).doc();
+                      final value = await showDialog<String>(
+                          context: context,
+                          builder: (_) => PrivateNote(ref.path));
+                      if (mounted && value != null)
+                        await send(ref.id, value, null);
+                      return;
+                    }
                     if (v == 'group') {
                       await manage();
                       return;
@@ -685,15 +699,26 @@ class _ChatPageState extends State<ChatPage> {
                                                                           context)
                                                                       .textTheme
                                                                       .bodySmall),
-                                                            Text(
-                                                                deleted
-                                                                    ? 'Message deleted'
-                                                                    : data[
-                                                                        'message'],
-                                                                style:
-                                                                    const TextStyle(
-                                                                        fontSize:
-                                                                            16)),
+                                                            if (!deleted &&
+                                                                !group &&
+                                                                (data['message']
+                                                                        as String)
+                                                                    .startsWith(
+                                                                        sealedPrefix))
+                                                              TextButton.icon(
+                                                                  onPressed: () => showDialog<void>(
+                                                                      context:
+                                                                          context,
+                                                                      builder: (_) => PrivateNote(
+                                                                          d.reference
+                                                                              .path,
+                                                                          message: data[
+                                                                              'message'])),
+                                                                  icon: const Icon(
+                                                                      Icons.lock_outline),
+                                                                  label: const Text('Open encrypted note'))
+                                                            else
+                                                              Text(deleted ? 'Message deleted' : data['message'], style: const TextStyle(fontSize: 16)),
                                                             if (!deleted &&
                                                                 data['reactions'] !=
                                                                     null)
@@ -746,14 +771,17 @@ class _ChatPageState extends State<ChatPage> {
                                                                           'Report',
                                                                         if (data['kind'] ==
                                                                             null)
-                                                                          'Forward',
+                                                                          if (!(data['message'] as String)
+                                                                              .startsWith(sealedPrefix))
+                                                                            'Forward',
                                                                         '❤️',
                                                                         '👍',
                                                                         '😂',
                                                                         if (mine) ...[
                                                                           if (data['kind'] ==
                                                                               null)
-                                                                            'Edit',
+                                                                            if (!(data['message'] as String).startsWith(sealedPrefix))
+                                                                              'Edit',
                                                                           'Delete'
                                                                         ]
                                                                       ])

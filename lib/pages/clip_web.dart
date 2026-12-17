@@ -1,3 +1,5 @@
+// Only loaded by the browser branch of the conditional import.
+// ignore: avoid_web_libraries_in_flutter
 import 'dart:html' as html;
 import 'dart:typed_data';
 import 'package:video_player/video_player.dart';
