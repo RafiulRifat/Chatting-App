@@ -828,7 +828,7 @@ class _ChatPageState extends State<ChatPage> {
                               itemBuilder: (_) => const [
                                     PopupMenuItem(
                                         value: 'file',
-                                        child: Text('Photo or PDF')),
+                                        child: Text('Photo, MP4 or PDF')),
                                     PopupMenuItem(
                                         value: 'voice',
                                         child: Text('Voice note')),

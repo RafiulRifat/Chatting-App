@@ -326,7 +326,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           leading: Icon(Icons.privacy_tip_outlined),
           title: Text('Privacy'),
           subtitle: Text(
-              'Messages are stored in Firebase without end-to-end encryption. Group members can see all group history. Blocking stops direct messages.')),
+              'Only encrypted notes use a shared secret key. Ordinary messages and files are readable by the backend. Group members can see previous messages.')),
       const ListTile(
           leading: Icon(Icons.logout),
           title: Text('Sign out'),

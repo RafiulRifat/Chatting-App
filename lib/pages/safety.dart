@@ -50,7 +50,7 @@ class _SafetyState extends State<SafetyCenter> {
             leading: Icon(Icons.lock_outline),
             title: Text('Message storage'),
             subtitle: Text(
-                'Text and attachments are stored in Firebase without end-to-end encryption. A group code grants access to group history. Only share it with trusted people.')),
+                'Encrypted notes require a separate key. Ordinary text, metadata and attachments are readable by the backend. Group codes grant access to earlier messages. Share them privately.')),
         const ListTile(
             leading: Icon(Icons.flag_outlined),
             title: Text('Reporting and blocking'),
