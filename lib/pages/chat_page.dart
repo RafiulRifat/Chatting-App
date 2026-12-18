@@ -651,11 +651,13 @@ class _ChatPageState extends State<ChatPage> {
                                                                 .primaryContainer
                                                             : colors
                                                                 .surfaceContainerHighest,
-                                                        borderRadius:
-                                                            BorderRadius.circular(
-                                                                18)),
-                                                    child:
-                                                        Row(mainAxisSize: MainAxisSize.min, children: [
+                                                        borderRadius: BorderRadius.only(
+                                                            topLeft:
+                                                                const Radius.circular(20),
+                                                            topRight: const Radius.circular(20),
+                                                            bottomLeft: Radius.circular(mine ? 20 : 4),
+                                                            bottomRight: Radius.circular(mine ? 4 : 20))),
+                                                    child: Row(mainAxisSize: MainAxisSize.min, children: [
                                                       Flexible(
                                                           child: Column(
                                                               crossAxisAlignment:

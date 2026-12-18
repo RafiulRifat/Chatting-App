@@ -423,6 +423,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final labels = bn ? ['চ্যাট', 'মানুষ', 'আপডেট', 'প্রোফাইল'] : titles;
     return Scaffold(
         appBar: AppBar(
+            leading: tab == 0
+                ? Icon(Icons.forum_rounded,
+                    color: Theme.of(context).colorScheme.primary)
+                : null,
             title: Text(
                 tab == 0 ? (bn ? 'কথা বার্তা' : 'Kotha Barta') : labels[tab],
                 style:
@@ -465,7 +469,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         body: SafeArea(
             child: Center(
                 child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 780),
+                    constraints: const BoxConstraints(maxWidth: 860),
                     child: StreamBuilder(
                         stream: people,
                         builder: (_, p) => StreamBuilder(
