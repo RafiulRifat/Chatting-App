@@ -1,3 +1,5 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import '../services/auth/auth_feedback.dart';
 import 'package:flutter/foundation.dart';
 import '../components/conversation_art.dart';
 import 'practice.dart' if (dart.library.html) 'practice_web.dart';
@@ -45,14 +47,16 @@ class _LoginPageState extends State<LoginPage> {
     try {
       if (reset) {
         await auth.reset(email.text);
-        notice = 'If registered, check your email for a reset link.';
+        notice = resetFeedback;
       } else if (widget.register) {
         await auth.signUpWithEmailPassword(email.text, pw.text);
       } else {
         await auth.signInWithEmailPassword(email.text, pw.text);
       }
+    } on FirebaseAuthException catch (error) {
+      notice = authFeedback(error.code, reset: reset);
     } catch (_) {
-      notice = 'Request failed. Check your details and connection.';
+      notice = authFeedback('unknown');
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -160,7 +164,7 @@ class _LoginPageState extends State<LoginPage> {
                         padding: const EdgeInsets.only(bottom: 12),
                         child: Text(notice,
                             style: TextStyle(
-                                color: notice.startsWith('If registered')
+                                color: notice == resetFeedback
                                     ? colors.primary
                                     : colors.error)))),
               FilledButton(
