@@ -3,13 +3,20 @@
 <base href="$FLUTTER_BASE_HREF">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#007569">
-<meta name="description" content="Kotha Barta · One-to-one conversations in English and Bangla.">
+<meta name="theme-color" content="#583cd5">
+<meta name="description" content="Kotha Barta · Chat with friends in English and বাংলা. Send voice notes, share moments and start a group.">
 <link rel="icon" href="favicon.png">
 <link rel="manifest" href="manifest.json">
-<title>Kotha Barta</title></head>
-<body style="margin:0;background:#f4fbf9">
-<div id="splash" style="text-align:center;padding-top:38vh;font:18px system-ui;color:#00685c">Opening Kotha Barta…<br><a style="color:inherit;font-size:14px" href="../">Try the local demo</a></div>
-<script>window.addEventListener('flutter-first-frame',()=>document.getElementById('splash')?.remove())</script>
-<script src="flutter_bootstrap.js" async></script>
-</body></html>
+<title>Kotha Barta</title>
+<style>
+body{margin:0;background:#f7f7fc}#splash{position:fixed;inset:0;display:grid;place-content:center;text-align:center;color:#211e39;font:16px system-ui}#splash strong{font-size:26px;letter-spacing:-1px}#splash a{color:#583cd5}#splash svg{margin:0 auto 16px}#splash progress{accent-color:#583cd5;margin:20px auto}
+</style></head>
+<body>
+<div id="splash" role="status">
+<svg viewBox="0 0 64 64" width="68" height="68" aria-hidden="true"><rect width="64" height="64" rx="19" fill="#583cd5"/><path fill="#fff" d="M13 15h33v22H21l-8 7zm36 7h3v28l-9-8H24v-2h25z"/></svg>
+<strong>Kotha Barta</strong><progress aria-label="Opening chat"></progress>
+<a href="/demo/">Open local practice chat</a>
+<p id="retry" hidden>Taking longer than expected? <a href="/">Retry</a></p>
+</div>
+<script>window.addEventListener('flutter-first-frame',()=>document.getElementById('splash')?.remove());setTimeout(()=>document.getElementById('retry')?.removeAttribute('hidden'),15000)</script>
+<script src="flutter_bootstrap.js" async></script></body></html>

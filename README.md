@@ -1,8 +1,8 @@
 # Kotha Barta
 
-[Open the chat site](https://rafiulrifat.github.io/Chatting-App/) · [Flutter client](https://rafiulrifat.github.io/Chatting-App/app/) · [Build checks](https://github.com/RafiulRifat/Chatting-App/actions/workflows/chat.yml)
+[Live Firebase app](https://kotha-barta-rafiul79.web.app/) · [Local practice chat](https://kotha-barta-rafiul79.web.app/demo/) · [Build checks](https://github.com/RafiulRifat/Chatting-App/actions/workflows/chat.yml)
 
-Kotha Barta is a Flutter and Firebase messaging beta for Android and the web. The landing page also includes a local practice conversation that uses fictional people and browser storage.
+Kotha Barta is a Flutter and Firebase messaging beta for Android and the web. The sign-in screen links to a local practice conversation that uses fictional people and browser storage.
 
 ## Try it
 
@@ -70,9 +70,9 @@ No reviewer is assigned by default. Only an authorized administrator should run 
 GitHub Actions runs tests and builds the web app and an Android debug APK. Download the APK artifact from a successful client job for development. Play Store distribution needs a separately managed signing key and release review.
 
 ```sh
-flutter build web --web-renderer html --base-href /Chatting-App/app/ --pwa-strategy=none
+flutter build web --web-renderer html --base-href / --pwa-strategy=none
 ```
 
-Publish the web build in Chatting-App/app/ and demo/index.html in Chatting-App/ on the portfolio Pages repository. Verify the original CV URL and both modes. Keep the existing Pages URL stable.
+Copy demo/index.html to build/web/demo/index.html after the build. Run firebase deploy --only hosting --project kotha-barta-rafiul79 from the project directory. Authentication and Firestore stay on the same Firebase project. Hosting does not run the optional privileged worker.
 
 Before public distribution, verify real Android camera and microphone permissions, playback, weak networks, background delivery and cross-network calls. Review the Android application ID and replace the development signing configuration before making a store release.

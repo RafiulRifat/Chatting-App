@@ -37,7 +37,8 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
-      - run: flutter build web --web-renderer html --base-href /Chatting-App/app/
+      - run: flutter build web --web-renderer html --base-href / --pwa-strategy=none
+      - run: mkdir -p build/web/demo && cp demo/index.html build/web/demo/
       - run: flutter build apk --debug
       - uses: actions/upload-artifact@v4
         with:
